@@ -133,7 +133,24 @@ The same Angular app runs as a native Android app through [Capacitor](https://ca
    "$ADB" shell am force-stop dev.racha.app
    ```
 
-After any change to the Angular code, run `npm run cap:android` again.
+The app runs a copy of the Angular build. After changing the Angular code, run `npm run cap:android` again, or use live reload.
+
+### Live reload
+
+The app in the emulator loads straight from `ng serve`, so a saved file shows up in seconds, without building or syncing. With the emulator running, in two terminals inside `web/`:
+
+```bash
+npm start              # terminal 1: ng serve on http://localhost:4200
+npm run cap:live       # terminal 2: installs the app and points it at the dev server
+```
+
+`cap:live` builds the native app with Gradle, installs it, and runs `adb reverse`, so `localhost:4200` inside the emulator is the dev server on your machine (an origin the APIs already allow). If it fails with `JAVA_HOME is not set`, point it at the Java that ships with Android Studio:
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+```
+
+Stop it with **Ctrl+C**. The installed app keeps pointing at the dev server, so run `npm run cap:android` and **Run** in Android Studio to go back to a normal build.
 
 ### How the app reaches the APIs in development
 
@@ -151,7 +168,7 @@ These are **development settings**. A store release would call the deployed API 
 | Piece | How it works | Where |
 |---|---|---|
 | App icon | A torn banknote on a green gradient. The SVG sources are rendered to PNG, and `@capacitor/assets` generates every Android size from them. | `web/assets/` (sources in `web/assets/source/`) |
-| Launch screen | Android shows the whole note on solid green. It stays up until the web app is ready, so there is no blank screen while it loads. | `windowSplashScreen*` in `web/android/app/src/main/res/values/styles.xml`, `SplashScreen.launchAutoHide` in `web/capacitor.config.ts` |
+| Launch screen | Android shows the whole note on solid green. It stays up until the web app is ready (at most 3 seconds), so there is no blank screen while it loads. | `windowSplashScreen*` in `web/android/app/src/main/res/values/styles.xml`, `SplashScreen` in `web/capacitor.config.ts` |
 | Opening animation | The web app draws the same note at the same size, hides the launch screen, and tears the note in half. Mobile app only; skipped when the system asks to reduce motion. | `web/src/app/core/opening/` |
 
 To change the icon, edit the SVGs, render them to the PNGs next to them (1024×1024; `splash.png` 2732×2732), then run `npx @capacitor/assets generate --android --assetPath assets` in `web/`.

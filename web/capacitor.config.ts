@@ -17,10 +17,11 @@ const config: CapacitorConfig = {
     cleartext: true,
   },
   plugins: {
-    // The launch screen stays up until the web app hides it, when the opening animation starts
-    // (src/app/core/opening/opening-animation.ts). This avoids a blank screen while it loads.
+    // The web app hides the launch screen when the opening animation starts
+    // (src/app/core/opening/opening-animation.ts), so there is no blank screen while it loads.
+    // If the web app fails to load, the launch screen still goes away after 3 seconds.
     SplashScreen: {
-      launchAutoHide: false,
+      launchShowDuration: 3000,
     },
   },
 };
