@@ -16,6 +16,13 @@ const config: CapacitorConfig = {
     androidScheme: 'http',
     cleartext: true,
   },
+  plugins: {
+    // The launch screen stays up until the web app hides it, when the opening animation starts
+    // (src/app/core/opening/opening-animation.ts). This avoids a blank screen while it loads.
+    SplashScreen: {
+      launchAutoHide: false,
+    },
+  },
 };
 
 export default config;

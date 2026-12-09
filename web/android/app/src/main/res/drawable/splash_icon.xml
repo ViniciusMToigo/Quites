@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ launch screen icon: the whole banknote, before the opening animation tears it.
+     Keep in sync with web/src/app/core/opening/opening-animation.html (same viewBox, scale and rotation). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group
+        android:pivotX="512"
+        android:pivotY="512"
+        android:rotation="-8"
+        android:scaleX="0.9"
+        android:scaleY="0.9">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M237,330 h550 v360 h-550 Z" />
+        <path
+            android:pathData="M307,400 h70 M307,620 h120 M647,620 h70 M597,400 h120"
+            android:strokeWidth="22"
+            android:strokeColor="#1B8A5A"
+            android:strokeLineCap="round" />
+    </group>
+</vector>

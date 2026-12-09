@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launch screen background: the middle of the app icon's green gradient. -->
+    <color name="splash_background">#259F67</color>
+</resources>

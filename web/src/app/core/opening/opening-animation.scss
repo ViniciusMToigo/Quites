@@ -1,0 +1,111 @@
+// Timeline (total = OPENING_ANIMATION_MS in opening-animation.ts):
+//   0.0s  gradient fades in over the launch screen's solid green
+//   0.3s  the note shakes twice
+//   1.05s the note tears in half and settles in the app icon's pose
+//   1.9s  the overlay fades out and the app shows through
+$launch-green: #259f67; // windowSplashScreenBackground in android/.../values/splash.xml
+
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: block;
+  background: $launch-green;
+  animation: fade-out 0.35s ease 1.9s forwards;
+}
+
+.gradient {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, #3cc47c, #0f7a52);
+  opacity: 0;
+  animation: fade-in 0.4s ease forwards;
+}
+
+// 288 CSS px = 288 dp, the size of the Android 12+ launch screen icon.
+.note {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 288px;
+  height: 288px;
+  transform: translate(-50%, -50%);
+}
+
+.line {
+  fill: none;
+  stroke: #1b8a5a;
+  stroke-width: 22;
+  stroke-linecap: round;
+}
+
+.shake,
+.half {
+  transform-box: view-box;
+}
+
+.shake {
+  transform-origin: 512px 512px;
+  animation: shake 0.35s ease-in-out 0.3s 2;
+}
+
+// Before the tear the halves meet along the zigzag; the plain rectangle behind hides the seam.
+.whole {
+  animation: hide 0s linear 1.05s forwards;
+}
+
+.left {
+  transform-origin: 360px 510px;
+  transform: translate(15px, 0);
+  animation: tear-left 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.25) 1.05s forwards;
+}
+
+.right {
+  transform-origin: 664px 510px;
+  transform: translate(-15px, 0);
+  animation: tear-right 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.25) 1.05s forwards;
+}
+
+@keyframes fade-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes hide {
+  to {
+    visibility: hidden;
+  }
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-2deg);
+  }
+  75% {
+    transform: rotate(2deg);
+  }
+}
+
+// End poses match the app icon (assets/source/icon.svg).
+@keyframes tear-left {
+  to {
+    transform: translate(-26px, 10px) rotate(-4deg);
+  }
+}
+
+@keyframes tear-right {
+  to {
+    transform: translate(26px, -10px) rotate(4deg);
+  }
+}

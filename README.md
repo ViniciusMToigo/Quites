@@ -146,6 +146,16 @@ After any change to the Angular code, run `npm run cap:android` again.
 
 These are **development settings**. A store release would call the deployed API over HTTPS, so the cleartext settings come out and the local network permission isn't needed.
 
+### Icon and opening animation
+
+| Piece | How it works | Where |
+|---|---|---|
+| App icon | A torn banknote on a green gradient. The SVG sources are rendered to PNG, and `@capacitor/assets` generates every Android size from them. | `web/assets/` (sources in `web/assets/source/`) |
+| Launch screen | Android shows the whole note on solid green. It stays up until the web app is ready, so there is no blank screen while it loads. | `windowSplashScreen*` in `web/android/app/src/main/res/values/styles.xml`, `SplashScreen.launchAutoHide` in `web/capacitor.config.ts` |
+| Opening animation | The web app draws the same note at the same size, hides the launch screen, and tears the note in half. Mobile app only; skipped when the system asks to reduce motion. | `web/src/app/core/opening/` |
+
+To change the icon, edit the SVGs, render them to the PNGs next to them (1024×1024; `splash.png` 2732×2732), then run `npx @capacitor/assets generate --android --assetPath assets` in `web/`.
+
 ### Troubleshooting
 
 | Symptom | Fix |
@@ -364,7 +374,7 @@ cd web && npm run test:ci         # frontend, single run
 
 ## What I would improve next
 
-- Mobile: deploy the APIs over HTTPS, secure token storage on the device, an app icon and splash screen, and the iOS build.
+- Mobile: deploy the APIs over HTTPS, secure token storage on the device, and the iOS build.
 - Custom splits (by amount or percentage) and recording settlements ("Bob paid Alice R$ 30").
 - Refresh tokens, RS256 keys and rate limiting on login.
 - Pagination on the expense list.

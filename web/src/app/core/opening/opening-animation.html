@@ -1,0 +1,27 @@
+<div class="gradient"></div>
+
+<!-- Same viewBox, scale and rotation as the launch screen icon
+     (android/app/src/main/res/drawable/splash_icon.xml), so the note does not jump. -->
+<svg class="note" viewBox="0 0 1024 1024">
+  <g transform="translate(512 512) scale(0.9) translate(-512 -512)">
+    <g transform="rotate(-8 512 512)">
+      <g class="shake">
+        <rect class="whole" x="237" y="330" width="550" height="360" fill="#fff" />
+        <g class="half left">
+          <path
+            d="M 222 330 L 497 330 L 475 360 L 497 390 L 475 420 L 497 450 L 475 480 L 497 510 L 475 540 L 497 570 L 475 600 L 497 630 L 475 660 L 497 690 L 222 690 Z"
+            fill="#fff"
+          />
+          <path class="line" d="M 292 400 h 70 M 292 620 h 120" />
+        </g>
+        <g class="half right">
+          <path
+            d="M 802 330 L 527 330 L 505 360 L 527 390 L 505 420 L 527 450 L 505 480 L 527 510 L 505 540 L 527 570 L 505 600 L 527 630 L 505 660 L 527 690 L 802 690 Z"
+            fill="#fff"
+          />
+          <path class="line" d="M 662 620 h 70 M 612 400 h 120" />
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
