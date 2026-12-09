@@ -4,7 +4,7 @@
 
 Racha is a simplified Splitwise. People in a group (a trip, a shared flat) record the expenses each one paid, and the app works out who owes whom and the fewest payments that settle everyone up.
 
-It was built as a technical exercise: a .NET 8 backend following **Clean Architecture** and **TDD**, two ASP.NET Core Web APIs, PostgreSQL and an **Angular** frontend.
+It was built as a technical exercise: a .NET 8 backend following **Clean Architecture** and **TDD**, two ASP.NET Core Web APIs, PostgreSQL and an **Angular** frontend that also runs as an **Android app** through Capacitor.
 
 [![CI](https://github.com/ViniciusMToigo/Racha/actions/workflows/ci.yml/badge.svg)](https://github.com/ViniciusMToigo/Racha/actions/workflows/ci.yml)
 
@@ -22,6 +22,7 @@ It was built as a technical exercise: a .NET 8 backend following **Clean Archite
 
 - [User story](#user-story)
 - [Quick start](#quick-start)
+- [Mobile app (Android)](#mobile-app-android)
 - [Demo credentials](#demo-credentials)
 - [Architecture](#architecture)
 - [API reference](#api-reference)
@@ -56,7 +57,8 @@ It was built as a technical exercise: a .NET 8 backend following **Clean Archite
 |---|---|
 | .NET SDK | 8.0.x (pinned in `global.json`) |
 | Docker Desktop | any recent version (runs PostgreSQL and the integration tests) |
-| Node.js | 24.15+ or 26+ (required by Angular 22) |
+| Node.js | 24.15+ or 26+ (required by Angular 22 and Capacitor 9) |
+| Android Studio | only for the mobile app: SDK and emulator |
 
 ### 1. Start the database
 
@@ -95,6 +97,66 @@ Open http://localhost:4200 and click **"Use it"** to fill in the demo account.
 | Expenses API | http://localhost:5080/swagger |
 
 To call protected endpoints: log in with `POST /api/auth/login` on the Auth API, copy `accessToken`, click **Authorize** on either Swagger page and paste it.
+
+---
+
+## Mobile app (Android)
+
+The same Angular app runs as a native Android app through [Capacitor](https://capacitorjs.com). The backend doesn't change: the app calls the same two APIs over HTTP with the same JWT.
+
+### Run it in the emulator
+
+1. Install [Android Studio](https://developer.android.com/studio) and create a virtual device (**Virtual Device Manager → Create Virtual Device**).
+2. Start the database and both APIs, as in the [Quick start](#quick-start).
+3. Build the web app, copy it into the Android project and open Android Studio:
+
+   ```bash
+   cd web
+   npm install
+   npm run cap:android        # ng build + cap sync android + cap open android
+   ```
+
+4. In Android Studio, pick the emulator and click **Run**.
+5. **Once per install**, grant the local network permission (see why below), then reopen the app:
+
+   ```powershell
+   # PowerShell
+   $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+   & $adb shell pm grant dev.racha.app android.permission.ACCESS_LOCAL_NETWORK
+   & $adb shell am force-stop dev.racha.app
+   ```
+
+   ```bash
+   # Git Bash
+   ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"
+   "$ADB" shell pm grant dev.racha.app android.permission.ACCESS_LOCAL_NETWORK
+   "$ADB" shell am force-stop dev.racha.app
+   ```
+
+After any change to the Angular code, run `npm run cap:android` again.
+
+### How the app reaches the APIs in development
+
+| Topic | What happens | Where |
+|---|---|---|
+| `localhost` | Inside the emulator, `localhost` is the emulator itself. The app swaps it for `10.0.2.2`, the emulator's alias for the host machine. Browser and iOS keep `localhost`. | `resolveAppConfig` in `web/src/app/core/config/app-config.ts` |
+| Plain HTTP | Android blocks cleartext HTTP by default. Development allows it, and the app is served from `http://localhost`. | `server.cleartext` and `server.androidScheme` in `web/capacitor.config.ts` |
+| CORS | Both APIs accept the app origins: `http://localhost` (Android) and `capacitor://localhost` (iOS). | `Cors:AllowedOrigins` in each API's `appsettings.json` |
+| Local network permission | Android 17 (API 37) treats local-network addresses such as `10.0.2.2` as a runtime permission. It is declared **in debug builds only** and granted with `adb`. | `web/android/app/src/debug/AndroidManifest.xml` |
+
+These are **development settings**. A store release would call the deployed API over HTTPS, so the cleartext settings come out and the local network permission isn't needed.
+
+### Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| "Cannot reach the server" in the app | Restart both APIs: CORS origins are read only at startup. Then open `http://10.0.2.2:5090/api/health` in the emulator's Chrome; it should return `Healthy`. |
+| `net::ERR_LOCAL_NETWORK_PERMISSION_MISSING` | Run the `pm grant` command above. Uninstalling the app or wiping the emulator resets it. |
+| Finding the real error | In desktop Chrome, open `chrome://inspect`, click **inspect** under the Racha app and check the **Console**. |
+
+### iOS
+
+The Capacitor configuration is ready for iOS, but the iOS project can only be generated and built on a Mac with Xcode. On Windows, `npx cap add ios` fails while creating the Swift Package Manager symlinks. On a Mac: `npx cap add ios`, then `npx cap open ios`.
 
 ---
 
@@ -302,6 +364,7 @@ cd web && npm run test:ci         # frontend, single run
 
 ## What I would improve next
 
+- Mobile: deploy the APIs over HTTPS, secure token storage on the device, an app icon and splash screen, and the iOS build.
 - Custom splits (by amount or percentage) and recording settlements ("Bob paid Alice R$ 30").
 - Refresh tokens, RS256 keys and rate limiting on login.
 - Pagination on the expense list.
