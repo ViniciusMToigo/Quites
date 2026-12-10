@@ -221,6 +221,19 @@ The live version runs on free plans, all over HTTPS:
 
 If Render gives a service another address (the name was taken), update `web/src/environments/environment.production.ts` and `Cors__AllowedOrigins__3` in `render.yaml`. Every push to `main` redeploys what changed.
 
+### Updating the deploy
+
+- **Code:** push to `main`. Render rebuilds only what changed (`buildFilter` in `render.yaml`): a change under `web/` redeploys the site, a change under `src/` redeploys the APIs.
+- **Database schema:** change the entities, add an EF Core migration and push. The Expenses API applies it on startup:
+
+  ```bash
+  dotnet tool restore
+  dotnet ef migrations add AddGroupCurrency --project src/Racha.Infrastructure --startup-project src/Racha.Api
+  ```
+
+- **Settings and secrets:** in each service's **Environment** tab on Render, or in `render.yaml` for values that aren't secret.
+- **Mobile app:** it carries its own copy of the web app, so it needs a new build (`npm run cap:android`), and later a new store release.
+
 To run the API images locally: `docker build -f src/Racha.Api/Dockerfile .` (same for `Racha.Auth.Api`), with the settings above as environment variables.
 
 ---
@@ -425,7 +438,7 @@ cd web && npm run test:ci         # frontend, single run
 | JWT signed with HS256, shared by both APIs | Simple to run locally. | In production: **RS256** (only the Auth API holds the private key) or an identity provider such as Keycloak or Entra ID. |
 | One database for both APIs | Simpler for the exercise. | In production the Auth API would own the users table. |
 | Token stored in `localStorage` in the browser, in the device's secure storage in the mobile app | Browser: simple, survives a refresh; tokens are short-lived (60 min) and Angular escapes template output. Mobile: encrypted by the Android Keystore / iOS Keychain, out of reach of other apps and backups. | In the browser, an httpOnly cookie avoids XSS token theft but needs CSRF protection. No refresh tokens yet. |
-| Racha.Api migrates and seeds on startup (Development only) | One command to a working demo; only one API migrates, so there is no race. | In production migrations run as a reviewed deployment step (`dotnet ef migrations script --idempotent`). |
+| Racha.Api migrates and seeds on startup (Development, and the Render deploy via `Database:MigrateOnStartup`) | One command to a working demo, and a push is enough to update the hosted database; only one API migrates, so there is no race. | A failed migration stops the deploy, and every migration must work with the previous code for the minute both versions run. With real users, migrations would run as a reviewed step (`dotnet ef migrations script --idempotent`). |
 | Secure-by-default authorization | A fallback policy requires a token on every endpoint unless it is marked `[AllowAnonymous]`. | |
 
 ---
