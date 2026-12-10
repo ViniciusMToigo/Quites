@@ -34,3 +34,11 @@ public sealed class AddMemberRequestValidator : AbstractValidator<AddMemberReque
         RuleFor(r => r.Email).NotEmpty().EmailAddress();
     }
 }
+
+public sealed class TransferOwnershipRequestValidator : AbstractValidator<TransferOwnershipRequest>
+{
+    public TransferOwnershipRequestValidator()
+    {
+        RuleFor(r => r.UserId).NotEmpty();
+    }
+}

@@ -27,7 +27,7 @@ public class GroupRepositoryTests(PostgresFixture fixture) : DatabaseTest(fixtur
 
         loaded.Should().NotBeNull();
         loaded!.Name.Should().Be("Trip");
-        loaded.CreatedByUserId.Should().Be(users[0].Id);
+        loaded.OwnerUserId.Should().Be(users[0].Id);
         loaded.Members.Select(m => m.UserId).Should().BeEquivalentTo(new[] { users[0].Id, users[1].Id });
     }
 

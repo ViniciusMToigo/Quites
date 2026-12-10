@@ -4,17 +4,20 @@ using Quites.Domain.Groups;
 
 namespace Quites.Infrastructure.Persistence.Repositories;
 
-/// <summary>Groups are always loaded with their members: the domain rules (IsMember, AddMember) need them.</summary>
+/// <summary>
+/// Groups are always loaded with their members, in the order they joined: the domain rules (IsMember,
+/// AddMember, and who takes over when the manager leaves) need them.
+/// </summary>
 public sealed class GroupRepository(QuitesDbContext db) : IGroupRepository
 {
     public Task<Group?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         db.Groups
-            .Include(g => g.Members)
+            .Include(g => g.Members.OrderBy(m => EF.Property<DateTimeOffset>(m, QuitesDbContext.CreatedAtColumn)))
             .FirstOrDefaultAsync(g => g.Id == id, cancellationToken);
 
     public async Task<IReadOnlyList<Group>> GetForUserAsync(Guid userId, CancellationToken cancellationToken) =>
         await db.Groups
-            .Include(g => g.Members)
+            .Include(g => g.Members.OrderBy(m => EF.Property<DateTimeOffset>(m, QuitesDbContext.CreatedAtColumn)))
             .Where(g => g.Members.Any(m => m.UserId == userId))
             .OrderBy(g => g.Name)
             .ToListAsync(cancellationToken);

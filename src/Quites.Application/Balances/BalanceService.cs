@@ -17,7 +17,11 @@ public sealed class BalanceService(
         var groupSettlements = await settlements.GetByGroupAsync(groupId, cancellationToken);
 
         // The math lives in the domain; this service only loads data and adds names for display.
-        var balances = BalanceCalculator.Calculate(group.Members.Select(m => m.UserId), groupExpenses, groupSettlements);
+        // People who left the group still appear in old expenses. They only show up here if they
+        // somehow still have money to settle (they can only leave with a zero balance).
+        var balances = BalanceCalculator.Calculate(group.Members.Select(m => m.UserId), groupExpenses, groupSettlements)
+            .Where(b => group.IsMember(b.UserId) || b.Amount != 0m)
+            .ToList();
         var transfers = DebtSimplifier.Simplify(balances);
 
         var people = await users.GetByIdsAsync(balances.Select(b => b.UserId), cancellationToken);

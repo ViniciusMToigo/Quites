@@ -18,6 +18,11 @@ describe('ExpenseDialog', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement, close };
   }
 
+  function clickToggle(element: HTMLElement, label: string): void {
+    const toggles = element.querySelectorAll<HTMLButtonElement>('mat-button-toggle button');
+    [...toggles].find((button) => button.textContent!.trim() === label)!.click();
+  }
+
   function type(element: HTMLElement, selector: string, value: string): void {
     const input = element.querySelector<HTMLInputElement>(selector)!;
     input.value = value;
@@ -45,7 +50,82 @@ describe('ExpenseDialog', () => {
       amount: 42.5,
       date: todayIso(),
       paidByUserId: ALICE.id,
+      split: { method: 'Equal', participants: [{ userId: ALICE.id }, { userId: BOB.id }] },
     });
+  });
+
+  it('previews each part and sends a split by percentage', async () => {
+    const { fixture, element, close } = await render({
+      members: [ALICE, BOB],
+      currency: 'BRL',
+      defaultPayerId: ALICE.id,
+    });
+
+    type(element, 'input[formControlName=description]', 'Electricity');
+    type(element, 'input[formControlName=amount]', '250');
+    clickToggle(element, '%');
+    await fixture.whenStable();
+    const values = element.querySelectorAll<HTMLInputElement>('.value input');
+    expect([...values].map((input) => input.value)).toEqual(['50', '50']);
+
+    values[0].value = '40';
+    values[0].dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(element.querySelector('.problem')!.textContent).toContain('10% left to assign.');
+
+    values[1].value = '60';
+    values[1].dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(element.querySelector('.problem')).toBeNull();
+    const amounts = [...element.querySelectorAll('.people .amount')].map((a) =>
+      a.textContent!.trim(),
+    );
+    expect(amounts).toEqual(['R$100.00', 'R$150.00']);
+
+    element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+    await fixture.whenStable();
+
+    expect(close).toHaveBeenCalledWith(
+      expect.objectContaining({
+        split: {
+          method: 'Percentage',
+          participants: [
+            { userId: ALICE.id, value: 40 },
+            { userId: BOB.id, value: 60 },
+          ],
+        },
+      }),
+    );
+  });
+
+  it('leaves out who is unchecked and does not save an invalid split', async () => {
+    const { fixture, element, close } = await render({
+      members: [ALICE, BOB],
+      currency: 'BRL',
+      defaultPayerId: ALICE.id,
+    });
+
+    type(element, 'input[formControlName=description]', 'Taxi');
+    type(element, 'input[formControlName=amount]', '30');
+    const checkboxes = element.querySelectorAll<HTMLInputElement>('.people input[type=checkbox]');
+    checkboxes[0].click();
+    checkboxes[1].click();
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+    await fixture.whenStable();
+
+    expect(close).not.toHaveBeenCalled();
+    expect(element.querySelector('.problem.error')!.textContent).toContain(
+      'Choose at least one person.',
+    );
+
+    checkboxes[1].click();
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+
+    expect(close).toHaveBeenCalledWith(
+      expect.objectContaining({ split: { method: 'Equal', participants: [{ userId: BOB.id }] } }),
+    );
   });
 
   it('rejects amounts with more than two decimals', async () => {
@@ -76,7 +156,8 @@ describe('ExpenseDialog', () => {
         amount: 90,
         date: '2026-11-01',
         paidByUserId: BOB.id,
-        shares: [],
+        splitMethod: 'Shares',
+        shares: [{ userId: BOB.id, amount: 90, value: 2 }],
       },
     });
 
@@ -85,6 +166,9 @@ describe('ExpenseDialog', () => {
       element.querySelector<HTMLInputElement>('input[formControlName=description]')!.value,
     ).toBe('Dinner');
     expect(element.querySelector<HTMLInputElement>('input[type=date]')!.value).toBe('2026-11-01');
+    const checkboxes = element.querySelectorAll<HTMLInputElement>('.people input[type=checkbox]');
+    expect([...checkboxes].map((box) => box.checked)).toEqual([false, true]);
+    expect(element.querySelector<HTMLInputElement>('.value input')!.value).toBe('2');
   });
 
   it('only accepts whole amounts in a currency without cents', async () => {

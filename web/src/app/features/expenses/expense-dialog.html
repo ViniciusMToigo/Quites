@@ -60,14 +60,63 @@
             <mat-option [value]="member.id">{{ member.name }}</mat-option>
           }
         </mat-select>
-        <mat-hint>
-          @if (data.members.length === 1) {
-            {{ 'expenses.dialog.splitHintOne' | transloco }}
-          } @else {
-            {{ 'expenses.dialog.splitHint' | transloco: { count: data.members.length } }}
-          }
-        </mat-hint>
       </mat-form-field>
+
+      <section class="split" [attr.aria-label]="'expenses.split.title' | transloco">
+        <span class="split-title">{{ 'expenses.split.title' | transloco }}</span>
+        <mat-button-toggle-group
+          class="methods"
+          hideSingleSelectionIndicator
+          [value]="method()"
+          (change)="setMethod($event.value)"
+          [attr.aria-label]="'expenses.split.title' | transloco"
+        >
+          @for (option of methods; track option) {
+            <mat-button-toggle [value]="option">
+              {{ 'expenses.split.methods.' + option | transloco }}
+            </mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+
+        <ul class="people">
+          @for (row of rows(); track row.userId) {
+            <li [class.excluded]="!row.included">
+              <mat-checkbox [checked]="row.included" (change)="toggle(row.userId)">
+                {{ nameOf(row.userId) }}
+              </mat-checkbox>
+              @if (method() !== 'Equal' && row.included) {
+                <span class="value">
+                  <input
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    [step]="method() === 'Exact' ? step : '0.01'"
+                    [value]="row.value ?? ''"
+                    (input)="setValue(row.userId, $any($event.target).value)"
+                    [attr.aria-label]="
+                      'expenses.split.valueFor' | transloco: { name: nameOf(row.userId) }
+                    "
+                  />
+                  <span class="unit">{{ valueUnit() }}</span>
+                </span>
+              }
+              <span class="amount">
+                @if (row.included && preview().amounts; as amounts) {
+                  {{ money(amounts.get(row.userId) ?? 0) }}
+                } @else if (!row.included) {
+                  {{ 'expenses.split.left' | transloco }}
+                }
+              </span>
+            </li>
+          }
+        </ul>
+
+        @if (preview().problem; as problem) {
+          <p class="problem" [class.error]="submitted()" role="status">
+            {{ problemText(problem) }}
+          </p>
+        }
+      </section>
     </div>
   </mat-dialog-content>
 

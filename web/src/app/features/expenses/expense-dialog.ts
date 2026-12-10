@@ -1,7 +1,10 @@
-import { formatNumber } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
+import { formatCurrency, formatNumber } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -10,10 +13,13 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LanguageService } from '../../core/i18n/language';
 import { currencyDigits, currencySymbol } from '../../core/i18n/currencies';
 import { maxDecimals } from '../../shared/money-validators';
-import { Expense, ExpenseRequest, User } from '../../core/models/api.models';
+import { Expense, ExpenseRequest, SplitMethod, User } from '../../core/models/api.models';
+import { previewSplit, SplitProblem, SplitRow } from './split';
 
 /** Same limit as the API. */
 const MAX_AMOUNT = 1_000_000;
+
+export const SPLIT_METHODS: SplitMethod[] = ['Equal', 'Exact', 'Percentage', 'Shares'];
 
 export interface ExpenseDialogData {
   members: User[];
@@ -31,29 +37,15 @@ export interface ExpenseDialogData {
     ReactiveFormsModule,
     MatDialogModule,
     MatButtonModule,
+    MatButtonToggleModule,
+    MatCheckboxModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
     TranslocoPipe,
   ],
   templateUrl: './expense-dialog.html',
-  styles: `
-    .fields {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      min-width: min(380px, 80vw);
-    }
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-    .row mat-form-field {
-      flex: 1;
-      min-width: 150px;
-    }
-  `,
+  styleUrl: './expense-dialog.scss',
 })
 export class ExpenseDialog {
   private readonly dialogRef = inject(MatDialogRef<ExpenseDialog, ExpenseRequest>);
@@ -92,20 +84,156 @@ export class ExpenseDialog {
     ],
   });
 
+  protected readonly methods = SPLIT_METHODS;
+  protected readonly method = signal<SplitMethod>(this.data.expense?.splitMethod ?? 'Equal');
+  protected readonly rows = signal<SplitRow[]>(initialRows(this.data));
+  /** Whether the user tried to save: from then on, a split problem shows as an error. */
+  protected readonly submitted = signal(false);
+
+  private readonly amount = toSignal(this.form.controls.amount.valueChanges, {
+    initialValue: this.form.controls.amount.value,
+  });
+  protected readonly preview = computed(() =>
+    previewSplit(toNumber(this.amount()), this.method(), this.rows(), this.digits),
+  );
+
+  private readonly names = new Map(this.data.members.map((member) => [member.id, member.name]));
+
+  protected nameOf(userId: string): string {
+    return this.names.get(userId) ?? '';
+  }
+
+  protected money(amount: number): string {
+    const locale = this.language.locale();
+    return formatCurrency(
+      amount,
+      locale,
+      currencySymbol(this.data.currency, locale),
+      this.data.currency,
+    );
+  }
+
+  protected problemText(problem: SplitProblem): string {
+    const params = { ...problem.params } as Record<string, string | number>;
+    if (problem.params?.['amount'] !== undefined) {
+      params['amount'] = this.money(problem.params['amount']);
+    }
+    if (problem.params?.['value'] !== undefined) {
+      params['value'] = formatNumber(problem.params['value'], this.language.locale());
+    }
+    return this.language.translate(problem.key, params);
+  }
+
+  /** Text after a person's input: the currency symbol, "%" or "shares". */
+  protected readonly valueUnit = computed(() => {
+    switch (this.method()) {
+      case 'Exact':
+        return this.currencySymbol();
+      case 'Percentage':
+        return '%';
+      default:
+        return this.language.translate('expenses.split.sharesUnit');
+    }
+  });
+
+  /** Switching method keeps who takes part and fills in a sensible starting value for each. */
+  protected setMethod(method: SplitMethod): void {
+    this.method.set(method);
+    // Percentages start even (33.34 / 33.33 / 33.33), amounts start as an equal split of the total.
+    const base = method === 'Percentage' ? 100 : toNumber(this.amount());
+    const even = previewSplit(
+      base,
+      'Equal',
+      this.rows(),
+      method === 'Exact' ? this.digits : 2,
+    ).amounts;
+
+    this.rows.update((rows) =>
+      rows.map((row) => {
+        if (!row.included) {
+          return { ...row, value: null };
+        }
+        switch (method) {
+          case 'Shares':
+            return { ...row, value: 1 };
+          case 'Percentage':
+          case 'Exact':
+            return { ...row, value: even?.get(row.userId) ?? null };
+          default:
+            return { ...row, value: null };
+        }
+      }),
+    );
+  }
+
+  protected toggle(userId: string): void {
+    this.rows.update((rows) =>
+      rows.map((row) =>
+        row.userId !== userId
+          ? row
+          : {
+              ...row,
+              included: !row.included,
+              value: !row.included && this.method() === 'Shares' ? (row.value ?? 1) : row.value,
+            },
+      ),
+    );
+  }
+
+  protected setValue(userId: string, text: string): void {
+    const value = text.trim() === '' ? null : Number(text);
+    this.rows.update((rows) =>
+      rows.map((row) =>
+        row.userId === userId ? { ...row, value: Number.isFinite(value) ? value : null } : row,
+      ),
+    );
+  }
+
   protected save(): void {
-    if (this.form.invalid) {
+    this.submitted.set(true);
+    if (this.form.invalid || this.preview().problem !== null) {
       this.form.markAllAsTouched();
       return;
     }
 
     const value = this.form.getRawValue();
+    const method = this.method();
     this.dialogRef.close({
       description: value.description!.trim(),
       amount: Number(value.amount),
       date: value.date!,
       paidByUserId: value.paidByUserId!,
+      split: {
+        method,
+        participants: this.rows()
+          .filter((row) => row.included)
+          .map((row) =>
+            method === 'Equal' ? { userId: row.userId } : { userId: row.userId, value: row.value! },
+          ),
+      },
     });
   }
+}
+
+/** Everyone takes part in a new expense; an existing one shows who took part and what was typed. */
+function initialRows(data: ExpenseDialogData): SplitRow[] {
+  const shares = data.expense?.shares;
+  return data.members.map((member) => {
+    const share = shares?.find((s) => s.userId === member.id);
+    return {
+      userId: member.id,
+      included: shares === undefined || share !== undefined,
+      value: share?.value ?? null,
+    };
+  });
+}
+
+function toNumber(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
 }
 
 /** Today's date in the user's time zone, as the API expects it (yyyy-MM-dd). */

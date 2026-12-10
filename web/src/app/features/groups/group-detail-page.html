@@ -25,7 +25,7 @@
             : ('common.manyMembers' | transloco: { count: current.members.length })
         }}
         ·
-        @if (isCreator()) {
+        @if (isManager()) {
           <button
             type="button"
             class="currency"
@@ -42,7 +42,7 @@
       </p>
     </div>
 
-    @if (isCreator()) {
+    @if (isManager()) {
       <button
         mat-icon-button
         type="button"
@@ -82,7 +82,12 @@
     </mat-tab>
     <mat-tab [label]="'group.tabs.members' | transloco">
       <ng-template matTabContent>
-        <app-members-panel [group]="current" (groupChange)="onGroupChanged($event)" />
+        <app-members-panel
+          [group]="current"
+          (groupChange)="onGroupChanged($event)"
+          (reload)="group.reload()"
+          (left)="onLeft()"
+        />
       </ng-template>
     </mat-tab>
   </mat-tab-group>

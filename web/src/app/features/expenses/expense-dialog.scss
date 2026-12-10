@@ -1,0 +1,100 @@
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: min(400px, 80vw);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.row mat-form-field {
+  flex: 1;
+  min-width: 150px;
+}
+
+.split {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.split-title {
+  font: var(--mat-sys-title-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.methods {
+  align-self: flex-start;
+  flex-wrap: wrap;
+}
+
+.people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.people li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.people li mat-checkbox {
+  flex: 1;
+  min-width: 0;
+}
+
+.people li.excluded {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.value {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.value input {
+  width: 76px;
+  padding: 6px 8px;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+  text-align: right;
+}
+
+.value input:focus {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: -1px;
+}
+
+.unit {
+  min-width: 2.5em;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.amount {
+  min-width: 84px;
+  text-align: right;
+  font: var(--mat-sys-body-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.problem {
+  margin: 0;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.problem.error {
+  color: var(--mat-sys-error);
+}

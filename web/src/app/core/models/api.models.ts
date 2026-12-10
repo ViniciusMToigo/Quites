@@ -36,7 +36,8 @@ export interface GroupSummary {
 export interface Group {
   id: string;
   name: string;
-  createdByUserId: string;
+  /** The member who manages the group: renames it, changes its currency, removes members, deletes it. */
+  ownerUserId: string;
   members: User[];
   /**
    * ISO 4217 code, e.g. "BRL". Null until a member chooses it; expenses and payments need it.
@@ -45,9 +46,28 @@ export interface Group {
   currency: string | null;
 }
 
+/**
+ * How an expense is divided: the same for everyone taking part, given amounts, percentages
+ * (adding up to 100) or shares (a couple 2, a single person 1).
+ */
+export type SplitMethod = 'Equal' | 'Exact' | 'Percentage' | 'Shares';
+
 export interface ExpenseShare {
   userId: string;
   amount: number;
+  /** What was entered for this person: the amount, percentage or shares. Null for an equal split. */
+  value: number | null;
+}
+
+export interface SplitPart {
+  userId: string;
+  /** The amount (Exact), percentage (Percentage) or number of shares (Shares). Not sent for Equal. */
+  value?: number;
+}
+
+export interface ExpenseSplit {
+  method: SplitMethod;
+  participants: SplitPart[];
 }
 
 export interface Expense {
@@ -58,6 +78,7 @@ export interface Expense {
   /** yyyy-MM-dd */
   date: string;
   paidByUserId: string;
+  splitMethod: SplitMethod;
   shares: ExpenseShare[];
 }
 
@@ -67,6 +88,8 @@ export interface ExpenseRequest {
   /** yyyy-MM-dd */
   date: string;
   paidByUserId: string;
+  /** Who takes part and how. Without it, the expense is split equally among all members. */
+  split?: ExpenseSplit;
 }
 
 /** Positive: the member is owed money. Negative: the member owes money. */

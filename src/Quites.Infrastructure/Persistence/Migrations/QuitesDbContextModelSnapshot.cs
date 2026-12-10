@@ -55,6 +55,12 @@ namespace Quites.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("paid_by_user_id");
 
+                    b.Property<string>("SplitMethod")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("split_method");
+
                     b.HasKey("Id")
                         .HasName("pk_expenses");
 
@@ -82,6 +88,11 @@ namespace Quites.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("amount");
 
+                    b.Property<decimal?>("Value")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("value");
+
                     b.HasKey("ExpenseId", "UserId")
                         .HasName("pk_expense_shares");
 
@@ -101,10 +112,6 @@ namespace Quites.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<Guid>("CreatedByUserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("created_by_user_id");
-
                     b.Property<string>("Currency")
                         .HasMaxLength(3)
                         .HasColumnType("character(3)")
@@ -117,11 +124,15 @@ namespace Quites.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
 
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_user_id");
+
                     b.HasKey("Id")
                         .HasName("pk_groups");
 
-                    b.HasIndex("CreatedByUserId")
-                        .HasDatabaseName("ix_groups_created_by_user_id");
+                    b.HasIndex("OwnerUserId")
+                        .HasDatabaseName("ix_groups_owner_user_id");
 
                     b.ToTable("groups", (string)null);
                 });
@@ -135,6 +146,10 @@ namespace Quites.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.HasKey("GroupId", "UserId")
                         .HasName("pk_group_members");
@@ -274,10 +289,10 @@ namespace Quites.Infrastructure.Persistence.Migrations
                 {
                     b.HasOne("Quites.Domain.Users.User", null)
                         .WithMany()
-                        .HasForeignKey("CreatedByUserId")
+                        .HasForeignKey("OwnerUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_groups_users_created_by_user_id");
+                        .HasConstraintName("fk_groups_users_owner_user_id");
                 });
 
             modelBuilder.Entity("Quites.Domain.Groups.GroupMember", b =>

@@ -85,4 +85,52 @@ public class ExpensesEndpointsTests(QuitesApiFactory factory)
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
+
+    [Fact]
+    public async Task CreateExpense_WithPercentageSplit_SendsTheMethodByName()
+    {
+        var alice = await factory.CreateUserAsync("Alice");
+        var bob = await factory.CreateUserAsync("Bob");
+        var carol = await factory.CreateUserAsync("Carol");
+        var group = await alice.CreateGroupAsync("Flat", bob, carol);
+
+        var response = await alice.Client.PostAsJsonAsync($"/api/groups/{group.Id}/expenses", new
+        {
+            description = "Electricity",
+            amount = 250m,
+            date = Today,
+            paidByUserId = alice.Id,
+            split = new
+            {
+                method = "Percentage",
+                participants = new[] { new { userId = alice.Id, value = 40m }, new { userId = bob.Id, value = 60m } },
+            },
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("\"splitMethod\":\"Percentage\"");
+        var expense = (await response.Content.ReadFromJsonAsync<ExpenseDto>())!;
+        expense.Shares.Should().BeEquivalentTo(new[]
+        {
+            new ExpenseShareDto(alice.Id, 100m, 40m),
+            new ExpenseShareDto(bob.Id, 150m, 60m),
+        });
+    }
+
+    [Fact]
+    public async Task CreateExpense_PercentagesNotAddingUp_Returns400()
+    {
+        var alice = await factory.CreateUserAsync("Alice");
+        var bob = await factory.CreateUserAsync("Bob");
+        var group = await alice.CreateGroupAsync("Flat", bob);
+        var split = new ExpenseSplitRequest(
+            Domain.Expenses.SplitMethod.Percentage,
+            [new SplitPartRequest(alice.Id, 40m), new SplitPartRequest(bob.Id, 50m)]);
+
+        var response = await alice.Client.PostAsJsonAsync(
+            $"/api/groups/{group.Id}/expenses", new ExpenseRequest("Electricity", 250m, Today, alice.Id, split));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<ProblemDetails>())!.Detail.Should().Contain("add up to 100");
+    }
 }

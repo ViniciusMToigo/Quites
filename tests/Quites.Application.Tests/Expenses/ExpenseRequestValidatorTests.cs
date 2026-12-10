@@ -59,4 +59,62 @@ public class ExpenseRequestValidatorTests
         _validator.TestValidate(ValidRequest() with { PaidByUserId = Guid.Empty })
             .ShouldHaveValidationErrorFor(r => r.PaidByUserId);
     }
+
+    [Fact]
+    public void ValidSplit_HasNoErrors()
+    {
+        var request = ValidRequest() with
+        {
+            Split = new ExpenseSplitRequest(SplitMethod.Percentage,
+                [new SplitPartRequest(Guid.NewGuid(), 40m), new SplitPartRequest(Guid.NewGuid(), 60m)]),
+        };
+
+        _validator.TestValidate(request).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void SplitWithoutParticipants_HasError()
+    {
+        var request = ValidRequest() with { Split = new ExpenseSplitRequest(SplitMethod.Equal, []) };
+
+        _validator.TestValidate(request).ShouldHaveAnyValidationError();
+    }
+
+    [Fact]
+    public void SplitWithTheSamePersonTwice_HasError()
+    {
+        var id = Guid.NewGuid();
+        var request = ValidRequest() with
+        {
+            Split = new ExpenseSplitRequest(SplitMethod.Equal, [new SplitPartRequest(id), new SplitPartRequest(id)]),
+        };
+
+        _validator.TestValidate(request).ShouldHaveAnyValidationError();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("0")]
+    [InlineData("1.234")]
+    public void SplitValueMissingOrInvalid_HasError(string? value)
+    {
+        var request = ValidRequest() with
+        {
+            Split = new ExpenseSplitRequest(SplitMethod.Shares,
+                [new SplitPartRequest(Guid.NewGuid(), value is null ? null : decimal.Parse(value, CultureInfo.InvariantCulture))]),
+        };
+
+        _validator.TestValidate(request).ShouldHaveAnyValidationError();
+    }
+
+    [Fact]
+    public void EqualSplit_DoesNotNeedValues()
+    {
+        var request = ValidRequest() with
+        {
+            Split = new ExpenseSplitRequest(SplitMethod.Equal, [new SplitPartRequest(Guid.NewGuid())]),
+        };
+
+        _validator.TestValidate(request).ShouldNotHaveAnyValidationErrors();
+    }
 }

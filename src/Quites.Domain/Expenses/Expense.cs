@@ -23,20 +23,30 @@ public sealed class Expense : Entity
 
     public Guid PaidByUserId { get; private set; }
 
+    public SplitMethod SplitMethod { get; private set; }
+
     public IReadOnlyCollection<ExpenseShare> Shares => _shares.AsReadOnly();
 
-    /// <summary>Creates an expense split equally among all current members of the group.</summary>
-    public static Expense Create(Group group, string description, decimal amount, DateOnly date, Guid paidByUserId)
+    /// <summary>
+    /// Creates an expense divided as <paramref name="split"/> says, or equally among all current members
+    /// of the group when no split is given.
+    /// </summary>
+    public static Expense Create(
+        Group group, string description, decimal amount, DateOnly date, Guid paidByUserId, ExpenseSplit? split = null)
     {
         ArgumentNullException.ThrowIfNull(group);
 
         var expense = new Expense { GroupId = group.Id };
-        expense.Apply(group, description, amount, date, paidByUserId);
+        expense.Apply(group, description, amount, date, paidByUserId, split);
         return expense;
     }
 
-    /// <summary>Updates the expense and re-splits it among the current members of the group.</summary>
-    public void Update(Group group, string description, decimal amount, DateOnly date, Guid paidByUserId)
+    /// <summary>
+    /// Updates the expense and divides it again, as <paramref name="split"/> says or equally among all
+    /// current members of the group when no split is given.
+    /// </summary>
+    public void Update(
+        Group group, string description, decimal amount, DateOnly date, Guid paidByUserId, ExpenseSplit? split = null)
     {
         ArgumentNullException.ThrowIfNull(group);
 
@@ -45,10 +55,11 @@ public sealed class Expense : Entity
             throw new DomainException("An expense cannot be moved to another group.");
         }
 
-        Apply(group, description, amount, date, paidByUserId);
+        Apply(group, description, amount, date, paidByUserId, split);
     }
 
-    private void Apply(Group group, string description, decimal amount, DateOnly date, Guid paidByUserId)
+    private void Apply(
+        Group group, string description, decimal amount, DateOnly date, Guid paidByUserId, ExpenseSplit? split)
     {
         // Validate everything before mutating, so a failed update leaves the expense untouched.
         var validDescription = Guard.RequiredText(description, MaxDescriptionLength, "description");
@@ -58,21 +69,31 @@ public sealed class Expense : Entity
             throw new DomainException("The payer must be a member of the group.");
         }
 
-        var newShares = EqualSplitter.Split(
-            amount, group.Members.Select(m => m.UserId), group.CurrencyDecimalPlaces());
+        split ??= ExpenseSplit.EqualAmong(group.Members.Select(m => m.UserId));
+        if (split.Parts is not null && split.Parts.Any(p => !group.IsMember(p.UserId)))
+        {
+            throw new DomainException("Everyone in the split must be a member of the group.");
+        }
+
+        var newShares = Splitter.Split(amount, split, group.CurrencyDecimalPlaces());
+        // What each person entered (amount, percentage or shares), kept so the split can be edited later.
+        var values = split.Method == SplitMethod.Equal
+            ? new Dictionary<Guid, decimal?>()
+            : split.Parts!.ToDictionary(p => p.UserId, p => (decimal?)p.Value);
 
         Description = validDescription;
         Amount = amount;
         Date = date;
         PaidByUserId = paidByUserId;
-        ReconcileShares(newShares);
+        SplitMethod = split.Method;
+        ReconcileShares(newShares, values);
     }
 
     /// <summary>
     /// Updates existing shares in place instead of clearing and re-adding them,
     /// so EF Core tracks them as updates rather than delete + insert of the same key.
     /// </summary>
-    private void ReconcileShares(IReadOnlyList<Share> newShares)
+    private void ReconcileShares(IReadOnlyList<Share> newShares, Dictionary<Guid, decimal?> values)
     {
         _shares.RemoveAll(existing => !newShares.Any(n => n.UserId == existing.UserId));
 
@@ -81,11 +102,11 @@ public sealed class Expense : Entity
             var existing = _shares.Find(s => s.UserId == share.UserId);
             if (existing is null)
             {
-                _shares.Add(new ExpenseShare(Id, share.UserId, share.Amount));
+                _shares.Add(new ExpenseShare(Id, share.UserId, share.Amount, values.GetValueOrDefault(share.UserId)));
             }
             else
             {
-                existing.ChangeAmount(share.Amount);
+                existing.Change(share.Amount, values.GetValueOrDefault(share.UserId));
             }
         }
     }

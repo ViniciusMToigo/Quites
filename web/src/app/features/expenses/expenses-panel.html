@@ -2,9 +2,9 @@
   <div class="currency-needed" role="status">
     <mat-icon aria-hidden="true">currency_exchange</mat-icon>
     <p>
-      {{ (isCreator() ? 'expenses.needsCurrency' : 'expenses.needsCurrencyMember') | transloco }}
+      {{ (isManager() ? 'expenses.needsCurrency' : 'expenses.needsCurrencyMember') | transloco }}
     </p>
-    @if (isCreator()) {
+    @if (isManager()) {
       <button mat-flat-button type="button" (click)="chooseCurrency.emit()">
         {{ 'group.chooseCurrency' | transloco }}
       </button>
@@ -45,15 +45,22 @@
             <span class="meta">
               {{ expense.date | date: 'mediumDate' : undefined : language.locale() }} ·
               {{ 'expenses.paidBy' | transloco: { name: payerName(expense) } }}
+              @if (splitLabel(expense); as label) {
+                · {{ label.key | transloco: { count: label.count } }}
+              }
             </span>
           </div>
           <div class="amounts">
             <span class="amount">{{ expense.amount | money: group().currency }}</span>
             <span class="share">
-              {{
-                'expenses.yourShare'
-                  | transloco: { amount: (myShare(expense) | money: group().currency) }
-              }}
+              @let share = myShare(expense);
+              @if (share !== null) {
+                {{
+                  'expenses.yourShare' | transloco: { amount: (share | money: group().currency) }
+                }}
+              } @else {
+                {{ 'expenses.notInSplit' | transloco }}
+              }
             </span>
           </div>
           <div class="actions">

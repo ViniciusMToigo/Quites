@@ -44,8 +44,8 @@ export class ExpensesPanel {
   /** Asks the page to open the currency picker (expenses need the group's currency first). */
   readonly chooseCurrency = output<void>();
 
-  protected readonly isCreator = computed(
-    () => this.group().createdByUserId === this.auth.currentUser()?.id,
+  protected readonly isManager = computed(
+    () => this.group().ownerUserId === this.auth.currentUser()?.id,
   );
 
   protected readonly expenses = rxResource({
@@ -70,10 +70,29 @@ export class ExpensesPanel {
     );
   }
 
-  /** What the current user owes for this expense (0 if they're not part of the split). */
-  protected myShare(expense: Expense): number {
+  /** What the current user owes for this expense, or null if they don't take part in it. */
+  protected myShare(expense: Expense): number | null {
     const me = this.auth.currentUser()?.id;
-    return expense.shares.find((share) => share.userId === me)?.amount ?? 0;
+    return expense.shares.find((share) => share.userId === me)?.amount ?? null;
+  }
+
+  /**
+   * How the expense was split, when it isn't simply "equally among everyone": a translation key and
+   * its parameters, or null.
+   */
+  protected splitLabel(expense: Expense): { key: string; count?: number } | null {
+    switch (expense.splitMethod) {
+      case 'Exact':
+        return { key: 'expenses.splitBy.Exact' };
+      case 'Percentage':
+        return { key: 'expenses.splitBy.Percentage' };
+      case 'Shares':
+        return { key: 'expenses.splitBy.Shares' };
+    }
+    const everyone = this.group().members.every((member) =>
+      expense.shares.some((share) => share.userId === member.id),
+    );
+    return everyone ? null : { key: 'expenses.splitBy.Some', count: expense.shares.length };
   }
 
   protected add(): void {

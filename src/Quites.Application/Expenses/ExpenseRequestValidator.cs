@@ -25,5 +25,40 @@ public sealed class ExpenseRequestValidator : AbstractValidator<ExpenseRequest>
 
         RuleFor(r => r.PaidByUserId)
             .NotEmpty();
+
+        RuleFor(r => r.Split!)
+            .SetValidator(new ExpenseSplitRequestValidator())
+            .When(r => r.Split is not null);
+    }
+}
+
+/// <summary>
+/// The shape of a split. Whether the amounts or percentages add up, and who is a member, is checked
+/// by the domain (it needs the expense total and the group).
+/// </summary>
+public sealed class ExpenseSplitRequestValidator : AbstractValidator<ExpenseSplitRequest>
+{
+    public ExpenseSplitRequestValidator()
+    {
+        RuleFor(s => s.Method).IsInEnum();
+
+        RuleFor(s => s.Participants)
+            .NotEmpty()
+            .WithMessage("Choose at least one person to split the expense with.")
+            .Must(parts => parts.Select(p => p.UserId).Distinct().Count() == parts.Count)
+            .WithMessage("Each person can only appear once in a split.")
+            .When(s => s.Participants is not null);
+
+        RuleFor(s => s.Participants).NotNull();
+
+        RuleForEach(s => s.Participants).ChildRules(part =>
+        {
+            part.RuleFor(p => p.UserId).NotEmpty();
+        });
+
+        RuleForEach(s => s.Participants)
+            .Must(p => p.Value is > 0m && decimal.Round(p.Value.Value, 2) == p.Value.Value)
+            .WithMessage("Each person needs a value greater than zero, with at most two decimal places.")
+            .When(s => s.Method != SplitMethod.Equal);
     }
 }

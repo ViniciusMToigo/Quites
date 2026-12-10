@@ -14,7 +14,7 @@ public class GroupTests
 
         group.Id.Should().NotBeEmpty();
         group.Name.Should().Be("Trip to Floripa");
-        group.CreatedByUserId.Should().Be(Alice);
+        group.OwnerUserId.Should().Be(Alice);
         group.Members.Should().ContainSingle()
             .Which.Should().BeEquivalentTo(new { GroupId = group.Id, UserId = Alice });
     }
@@ -143,5 +143,68 @@ public class GroupTests
         group.ChangeCurrency("usd");
 
         group.Currency.Should().Be("USD");
+    }
+
+    [Fact]
+    public void RemoveMember_RemovesThem()
+    {
+        var group = GroupWith(Alice, Bob, Carol);
+
+        group.RemoveMember(Bob);
+
+        group.Members.Select(m => m.UserId).Should().Equal(Alice, Carol);
+        group.OwnerUserId.Should().Be(Alice);
+        group.HasMembers.Should().BeTrue();
+    }
+
+    [Fact]
+    public void RemoveMember_TheManager_HandsTheGroupToWhoJoinedFirst()
+    {
+        var group = GroupWith(Alice, Carol, Bob);
+
+        group.RemoveMember(Alice);
+
+        group.OwnerUserId.Should().Be(Carol);
+    }
+
+    [Fact]
+    public void RemoveMember_TheLastOne_LeavesTheGroupEmpty()
+    {
+        var group = GroupWith(Alice);
+
+        group.RemoveMember(Alice);
+
+        group.HasMembers.Should().BeFalse();
+    }
+
+    [Fact]
+    public void RemoveMember_NotAMember_Throws()
+    {
+        var group = GroupWith(Alice, Bob);
+
+        var act = () => group.RemoveMember(Dave);
+
+        act.Should().Throw<DomainException>();
+    }
+
+    [Fact]
+    public void TransferOwnership_ToAMember_ChangesTheManager()
+    {
+        var group = GroupWith(Alice, Bob);
+
+        group.TransferOwnership(Bob);
+
+        group.OwnerUserId.Should().Be(Bob);
+    }
+
+    [Fact]
+    public void TransferOwnership_ToSomeoneOutside_Throws()
+    {
+        var group = GroupWith(Alice, Bob);
+
+        var act = () => group.TransferOwnership(Dave);
+
+        act.Should().Throw<DomainException>().WithMessage("*member*");
+        group.OwnerUserId.Should().Be(Alice);
     }
 }

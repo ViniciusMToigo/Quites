@@ -45,9 +45,10 @@ It was built as a technical exercise: a .NET 8 backend following **Clean Archite
 1. I can create an account, log in, and only see the groups I belong to.
 2. I can create a group, choose its currency (real, dollar, euro, yen…) and add other registered users to it by e-mail. Expenses can only be added once the currency is chosen.
 3. I can create, list, edit and delete the group's expenses (description, amount, date, who paid).
-4. Each expense is split equally among the members. Leftover cents (or whole units, in a currency without cents such as the yen) are distributed deterministically, so the shares always add up to the exact amount.
-5. I can see each member's balance and a short list of suggested payments that settles the group.
-6. When someone pays someone back (all of it or part), I can record the payment and the balances update. A payment recorded by mistake can be deleted.
+4. I choose who takes part in each expense and how it is split: equally, by amounts, by percentage or by shares (a couple 2, a single person 1). Leftover cents (or whole units, in a currency without cents such as the yen) are distributed deterministically, so the shares always add up to the exact amount.
+5. Anyone can leave a group, and its manager can remove members, but only with a zero balance (debts are paid first). The manager can hand the group over to another member; if the manager leaves, the member who joined first takes over.
+6. I can see each member's balance and a short list of suggested payments that settles the group.
+7. When someone pays someone back (all of it or part), I can record the payment and the balances update. A payment recorded by mistake can be deleted.
 
 ---
 
@@ -245,8 +246,8 @@ To run the API images locally: `docker build -f src/Quites.Api/Dockerfile .` (sa
 
 Click **"Try the demo"** on the login page: no account or password needed. The API creates a **private copy** of the demo data for that visitor and logs in as its Alice:
 
-- **"Trip to Floripa"**: Alice, Bob and Carol, created by Alice, 4 expenses, and a payment from Carol to Alice.
-- **"Apartment 42"**: Bob and Alice, created by Bob, 2 expenses.
+- **"Trip to Floripa"**: Alice, Bob and Carol, managed by Alice, 5 expenses (one only for Alice and Bob), and a payment from Carol to Alice.
+- **"Apartment 42"**: Bob and Alice, managed by Bob, 3 expenses (one split 40% / 60%).
 
 A banner shows the app is in demo mode. Everything done there stays in that copy: other visitors never see it, and **logging out deletes it**. Copies of visitors who leave without logging out are deleted after 6 hours. Demo people are sealed off: a visitor can't add real users to a demo group, and real users can't add demo people (see `DemoSandbox` in `Quites.Infrastructure`).
 
@@ -281,7 +282,7 @@ Dependencies only point inwards. **Domain** has no dependencies at all. **Applic
 
 | Project | Responsibility |
 |---|---|
-| `Quites.Domain` | Entities (`User`, `Group`, `Expense`) and pure business rules: `EqualSplitter` (split to the cent), `BalanceCalculator` (net balances), `DebtSimplifier` (suggested payments). |
+| `Quites.Domain` | Entities (`User`, `Group`, `Expense`) and pure business rules: `Splitter` (equal, amounts, percentages or shares, to the cent), `BalanceCalculator` (net balances), `DebtSimplifier` (suggested payments). |
 | `Quites.Application` | Use cases (`AuthService`, `GroupService`, `ExpenseService`, `BalanceService`), DTOs, FluentValidation validators, authorization rules (who can see or change what) and application exceptions. |
 | `Quites.Infrastructure` | EF Core `DbContext` and mappings, migrations, repositories, PBKDF2 password hashing, JWT issuing, demo copies. |
 | `Quites.Web.Common` | Shared web plumbing for both APIs: JWT validation, exception to ProblemDetails mapping, CORS, Swagger, base controller. |
@@ -304,7 +305,7 @@ Both read the same `Jwt` settings. In this exercise they share one database and 
 erDiagram
     users ||--o{ group_members : "is member"
     groups ||--o{ group_members : has
-    users ||--o{ groups : created
+    users ||--o{ groups : manages
     groups ||--o{ expenses : has
     users ||--o{ expenses : paid
     expenses ||--o{ expense_shares : "split into"
@@ -320,12 +321,14 @@ erDiagram
     groups {
         uuid id PK
         varchar name
-        uuid created_by_user_id FK
+        uuid owner_user_id FK
+        char currency
         timestamptz created_at
     }
     group_members {
         uuid group_id PK,FK
         uuid user_id PK,FK
+        timestamptz created_at
     }
     expenses {
         uuid id PK
@@ -334,16 +337,19 @@ erDiagram
         numeric amount
         date date
         uuid paid_by_user_id FK
+        varchar split_method
         timestamptz created_at
     }
     expense_shares {
         uuid expense_id PK,FK
         uuid user_id PK,FK
         numeric amount
+        numeric value
     }
 ```
 
 - Money is `numeric(12,2)`, never floating point.
+- `expense_shares.value` keeps what was entered for each person (amount, percentage or shares), so a split can be edited as it was typed; it is null for an equal split.
 - Deleting a group cascades to its memberships, expenses and shares. Users are never deleted by cascade.
 - `users.email` has a unique index: the real guarantee against duplicate sign-ups, even when two requests race.
 - Tables and columns use PostgreSQL's snake_case convention.
@@ -388,13 +394,15 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 | GET | `/api/groups` | 200 | groups the user belongs to |
 | POST | `/api/groups` | 201 + `Location` | `{ name, currency? }`; the creator becomes the first member. Without a currency, expenses and payments are rejected (400) until one is set |
 | GET | `/api/groups/{groupId}` | 200 | members only, otherwise 404 |
-| PUT | `/api/groups/{groupId}` | 200 | `{ name, currency? }`: rename or set the currency, **creator only** (403 for other members); the currency only changes while there are no expenses or payments (409) |
-| DELETE | `/api/groups/{groupId}` | 204 | **creator only**, deletes its expenses too |
+| PUT | `/api/groups/{groupId}` | 200 | `{ name, currency? }`: rename or set the currency, **manager only** (403 for other members); the currency only changes while there are no expenses or payments (409) |
+| DELETE | `/api/groups/{groupId}` | 204 | **manager only**, deletes its expenses too |
 | POST | `/api/groups/{groupId}/members` | 200 | add a registered user by e-mail |
+| DELETE | `/api/groups/{groupId}/members/{userId}` | 204 | leave (own id) or remove someone (**manager only**, 403); the person's balance must be zero (409). The last member leaving deletes the group |
+| PUT | `/api/groups/{groupId}/owner` | 200 | `{ userId }`: hand the group over to another member, **manager only** |
 | GET | `/api/groups/{groupId}/expenses` | 200 | newest first |
-| POST | `/api/groups/{groupId}/expenses` | 201 + `Location` | split equally among current members |
+| POST | `/api/groups/{groupId}/expenses` | 201 + `Location` | `{ description, amount, date, paidByUserId, split? }`. `split` is `{ method, participants: [{ userId, value? }] }` with `method` `Equal`, `Exact`, `Percentage` or `Shares`; without it, equally among all current members |
 | GET | `/api/expenses/{expenseId}` | 200 | |
-| PUT | `/api/expenses/{expenseId}` | 200 | re-splits among current members |
+| PUT | `/api/expenses/{expenseId}` | 200 | same body as creating; splits again |
 | DELETE | `/api/expenses/{expenseId}` | 204 | |
 | GET | `/api/groups/{groupId}/balances` | 200 | balances (expenses and recorded payments) and suggested transfers |
 | GET | `/api/groups/{groupId}/settlements` | 200 | payments between members, newest first |
@@ -409,19 +417,19 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 ## Tests
 
 ```bash
-dotnet test                       # backend: 265 tests (Docker must be running)
-cd web && npm test                # frontend: 68 tests (watch mode)
+dotnet test                       # backend: 325 tests (Docker must be running)
+cd web && npm test                # frontend: 84 tests (watch mode)
 cd web && npm run test:ci         # frontend, single run
 ```
 
 | Project | Kind | What it covers |
 |---|---|---|
-| `Quites.Domain.Tests` (94) | unit | splitting to the cent, balances, debt simplification, entity invariants |
-| `Quites.Application.Tests` (97) | unit, NSubstitute fakes | use cases, authorization rules, validators |
+| `Quites.Domain.Tests` (127) | unit | splitting to the cent (equal, amounts, percentages, shares), balances, debt simplification, entity invariants |
+| `Quites.Application.Tests` (117) | unit, NSubstitute fakes | use cases, authorization rules (who manages, leaving with a zero balance), validators |
 | `Quites.Infrastructure.Tests` (36) | integration, **real PostgreSQL via Testcontainers** | mappings, repositories, cascades, unique e-mail, demo copies (create, delete, clean up); PBKDF2 and JWT unit tests |
 | `Quites.Auth.Api.Tests` (13) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | status codes, ProblemDetails, tokens, login rate limit |
-| `Quites.Api.Tests` (25) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, production startup |
-| `web` (68) | unit, Vitest | auth service, session storage, interceptor, guards, API clients, i18n, pages and dialogs |
+| `Quites.Api.Tests` (32) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, production startup |
+| `web` (84) | unit, Vitest | auth service, session storage, interceptor, guards, API clients, i18n, split preview, pages and dialogs |
 
 **TDD.** Every backend layer was written test-first. The git history shows each step as a `test:` commit (failing tests and stubs) followed by a `feat:` commit (implementation).
 
@@ -438,7 +446,8 @@ cd web && npm run test:ci         # frontend, single run
 | PostgreSQL in Docker | Same setup on every OS; the SQL Server image does not run well on Apple Silicon. | Needs Docker. |
 | Business rules in the Domain, orchestration in Application | Rules are tested without a database or HTTP; controllers stay one line each. | More projects than a simple CRUD would need. |
 | Validation twice: FluentValidation + domain invariants | Validators give friendly per-field errors; the domain guarantees an entity can never be invalid. | Some rules are written twice. |
-| Equal split in whole cents, leftover cents to the lowest ids | Shares always add up to the exact amount; same input, same result. | Only equal splits for now. |
+| Splits in whole cents: leftover cents to the largest fractions, ties to the lowest ids | Shares always add up to the exact amount; same input, same result. The app previews each part with the same rule. | The preview duplicates the rule in TypeScript (covered by tests on both sides). |
+| Leaving a group needs a zero balance | Nobody disappears owing money; past expenses keep the person's shares, so history stays right. | An expense with a former member can't be edited back to include them. |
 | Greedy debt simplification | Guarantees at most *n − 1* payments and is easy to reason about. | The true minimum is NP-hard; not worth it for small groups. |
 | PBKDF2-SHA256, 600,000 iterations, versioned hash format | Follows the current OWASP recommendation; the version and iteration count are stored, so the cost can be raised later. | Argon2id would be stronger but needs a third-party library. |
 | JWT signed with HS256, shared by both APIs | Simple to run locally. | In production: **RS256** (only the Auth API holds the private key) or an identity provider such as Keycloak or Entra ID. |
@@ -452,12 +461,10 @@ cd web && npm run test:ci         # frontend, single run
 ## What I would improve next
 
 - Mobile: the iOS build, and a release build without the development-only cleartext settings.
-- Custom splits (by amount or percentage).
 - Refresh tokens and RS256 keys.
 - Pagination on the expense list.
 - Error codes in the API responses, so the app no longer has to infer the message from the HTTP status.
 - Converting between currencies (today each group has one currency, and expenses in another one are entered already converted).
-- Removing members and leaving groups.
 - End-to-end browser tests (Playwright) for the main user journey.
 - Containerize the APIs and the frontend for a one-command `docker compose up`.
 

@@ -14,7 +14,7 @@ public sealed class GroupsController(IGroupService groups) : ApiControllerBase
     public async Task<ActionResult<IReadOnlyList<GroupSummaryDto>>> ListMine(CancellationToken cancellationToken) =>
         Ok(await groups.ListMineAsync(CurrentUserId, cancellationToken));
 
-    /// <summary>Creates a group. The current user becomes its creator and first member.</summary>
+    /// <summary>Creates a group. The current user becomes its first member and its manager.</summary>
     [HttpPost]
     [ProducesResponseType<GroupDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -32,7 +32,7 @@ public sealed class GroupsController(IGroupService groups) : ApiControllerBase
         Ok(await groups.GetAsync(CurrentUserId, groupId, cancellationToken));
 
     /// <summary>
-    /// Renames a group or changes its currency. Only its creator can do this, and the currency only
+    /// Renames a group or changes its currency. Only its manager can do this, and the currency only
     /// while the group has no expenses (409 otherwise).
     /// </summary>
     [HttpPut("{groupId:guid}")]
@@ -44,7 +44,7 @@ public sealed class GroupsController(IGroupService groups) : ApiControllerBase
     public async Task<ActionResult<GroupDto>> Update(Guid groupId, UpdateGroupRequest request, CancellationToken cancellationToken) =>
         Ok(await groups.UpdateAsync(CurrentUserId, groupId, request, cancellationToken));
 
-    /// <summary>Deletes a group with all its expenses. Only its creator can do this.</summary>
+    /// <summary>Deletes a group with all its expenses. Only its manager can do this.</summary>
     [HttpDelete("{groupId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
@@ -62,4 +62,30 @@ public sealed class GroupsController(IGroupService groups) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<GroupDto>> AddMember(Guid groupId, AddMemberRequest request, CancellationToken cancellationToken) =>
         Ok(await groups.AddMemberAsync(CurrentUserId, groupId, request, cancellationToken));
+
+    /// <summary>
+    /// Removes a member. With the current user's own id, they leave the group; only the manager can
+    /// remove someone else (403). The person must have a zero balance (409). A group left without
+    /// members is deleted.
+    /// </summary>
+    [HttpDelete("{groupId:guid}/members/{userId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RemoveMember(Guid groupId, Guid userId, CancellationToken cancellationToken)
+    {
+        await groups.RemoveMemberAsync(CurrentUserId, groupId, userId, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Hands the group over to another member. Only the current manager can do this.</summary>
+    [HttpPut("{groupId:guid}/owner")]
+    [ProducesResponseType<GroupDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<GroupDto>> TransferOwnership(
+        Guid groupId, TransferOwnershipRequest request, CancellationToken cancellationToken) =>
+        Ok(await groups.TransferOwnershipAsync(CurrentUserId, groupId, request, cancellationToken));
 }

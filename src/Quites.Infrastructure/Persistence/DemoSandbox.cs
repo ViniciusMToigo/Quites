@@ -53,8 +53,8 @@ public sealed class DemoSandbox(QuitesDbContext db, IPasswordHasher passwordHash
             .ToListAsync(cancellationToken);
 
         // Demo people only belong to groups of their own copy (see GroupService.AddMemberAsync), so
-        // deleting the groups they created takes every expense, share, payment and membership with it.
-        await db.Groups.Where(g => userIds.Contains(g.CreatedByUserId)).ExecuteDeleteAsync(cancellationToken);
+        // deleting the groups they manage takes every expense, share, payment and membership with it.
+        await db.Groups.Where(g => userIds.Contains(g.OwnerUserId)).ExecuteDeleteAsync(cancellationToken);
         await db.Users.Where(u => u.DemoSandboxId == sandboxId).ExecuteDeleteAsync(cancellationToken);
     }
 
@@ -96,7 +96,12 @@ public sealed class DemoSandbox(QuitesDbContext db, IPasswordHasher passwordHash
             Expense.Create(trip, "Dinner at the beach", 345.60m, today.AddDays(-9), bob.Id),
             Expense.Create(trip, "Car rental", 480.00m, today.AddDays(-8), carol.Id),
             Expense.Create(trip, "Groceries", 213.37m, today.AddDays(-7), alice.Id),
+            // Custom splits: only some of the group, and a split by percentage.
+            Expense.Create(trip, "Boat tour", 300.00m, today.AddDays(-6), bob.Id,
+                ExpenseSplit.EqualAmong([alice.Id, bob.Id])),
             Expense.Create(apartment, "Internet bill", 120.00m, today.AddDays(-3), bob.Id),
+            Expense.Create(apartment, "Electricity bill", 250.00m, today.AddDays(-2), alice.Id,
+                new ExpenseSplit(SplitMethod.Percentage, [new SplitPart(alice.Id, 40m), new SplitPart(bob.Id, 60m)])),
             Expense.Create(apartment, "Cleaning supplies", 57.90m, today.AddDays(-1), alice.Id));
 
         // A payment already made, so the demo shows partially settled balances.

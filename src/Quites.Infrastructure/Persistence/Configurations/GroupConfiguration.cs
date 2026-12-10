@@ -16,10 +16,10 @@ internal sealed class GroupConfiguration : IEntityTypeConfiguration<Group>
         // Null until the members choose it.
         builder.Property(g => g.Currency).HasMaxLength(3).IsFixedLength();
 
-        // A user who created groups can't be deleted out from under them.
+        // A user who manages groups can't be deleted out from under them.
         builder.HasOne<User>()
             .WithMany()
-            .HasForeignKey(g => g.CreatedByUserId)
+            .HasForeignKey(g => g.OwnerUserId)
             .OnDelete(DeleteBehavior.Restrict);
 
         // Deleting a group deletes its memberships.

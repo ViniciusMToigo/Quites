@@ -15,6 +15,9 @@ internal sealed class ExpenseShareConfiguration : IEntityTypeConfiguration<Expen
 
         builder.Property(s => s.Amount).HasPrecision(12, 2);
 
+        // The amount, percentage or number of shares entered for the person; null for an equal split.
+        builder.Property(s => s.Value).HasPrecision(12, 2);
+
         builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(s => s.UserId)

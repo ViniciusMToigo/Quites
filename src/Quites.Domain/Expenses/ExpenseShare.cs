@@ -7,11 +7,12 @@ public sealed class ExpenseShare
     {
     }
 
-    internal ExpenseShare(Guid expenseId, Guid userId, decimal amount)
+    internal ExpenseShare(Guid expenseId, Guid userId, decimal amount, decimal? value = null)
     {
         ExpenseId = expenseId;
         UserId = userId;
         Amount = amount;
+        Value = value;
     }
 
     public Guid ExpenseId { get; private set; }
@@ -20,5 +21,15 @@ public sealed class ExpenseShare
 
     public decimal Amount { get; private set; }
 
-    internal void ChangeAmount(decimal amount) => Amount = amount;
+    /// <summary>
+    /// What was entered for this person: the amount, percentage or number of shares, depending on the
+    /// expense's <see cref="Expense.SplitMethod"/>. Null for an equal split.
+    /// </summary>
+    public decimal? Value { get; private set; }
+
+    internal void Change(decimal amount, decimal? value)
+    {
+        Amount = amount;
+        Value = value;
+    }
 }

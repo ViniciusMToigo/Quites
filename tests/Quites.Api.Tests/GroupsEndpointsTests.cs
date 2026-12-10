@@ -28,7 +28,7 @@ public class GroupsEndpointsTests(QuitesApiFactory factory)
         var group = await response.Content.ReadFromJsonAsync<GroupDto>();
         response.Headers.Location!.ToString().Should().EndWith($"/api/groups/{group!.Id}");
         group.Name.Should().Be("Trip to Floripa");
-        group.CreatedByUserId.Should().Be(alice.Id);
+        group.OwnerUserId.Should().Be(alice.Id);
         group.Members.Should().ContainSingle().Which.Id.Should().Be(alice.Id);
     }
 
@@ -173,5 +173,79 @@ public class GroupsEndpointsTests(QuitesApiFactory factory)
 
         rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         accepted.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task LeaveGroup_WithZeroBalance_Returns204AndTheGroupIsGone()
+    {
+        var alice = await factory.CreateUserAsync("Alice");
+        var bob = await factory.CreateUserAsync("Bob");
+        var group = await alice.CreateGroupAsync("Trip", bob);
+
+        var response = await bob.Client.DeleteAsync($"/api/groups/{group.Id}/members/{bob.Id}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await bob.Client.GetAsync($"/api/groups/{group.Id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var left = (await alice.Client.GetFromJsonAsync<GroupDto>($"/api/groups/{group.Id}"))!;
+        left.Members.Select(m => m.Id).Should().Equal(alice.Id);
+    }
+
+    [Fact]
+    public async Task LeaveGroup_WhileOwingMoney_Returns409()
+    {
+        var alice = await factory.CreateUserAsync("Alice");
+        var bob = await factory.CreateUserAsync("Bob");
+        var group = await alice.CreateGroupAsync("Trip", bob);
+        await alice.CreateExpenseAsync(group.Id, "Dinner", 90m, alice.Id);
+
+        var response = await bob.Client.DeleteAsync($"/api/groups/{group.Id}/members/{bob.Id}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task RemoveMember_ByAnotherMember_Returns403_ByTheManager_Returns204()
+    {
+        var alice = await factory.CreateUserAsync("Alice");
+        var bob = await factory.CreateUserAsync("Bob");
+        var carol = await factory.CreateUserAsync("Carol");
+        var group = await alice.CreateGroupAsync("Trip", bob, carol);
+
+        (await bob.Client.DeleteAsync($"/api/groups/{group.Id}/members/{carol.Id}"))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await alice.Client.DeleteAsync($"/api/groups/{group.Id}/members/{carol.Id}"))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task TransferOwnership_ThenTheNewManagerCanRenameAndTheOldOneCant()
+    {
+        var alice = await factory.CreateUserAsync("Alice");
+        var bob = await factory.CreateUserAsync("Bob");
+        var group = await alice.CreateGroupAsync("Trip", bob);
+
+        var response = await alice.Client.PutAsJsonAsync($"/api/groups/{group.Id}/owner", new TransferOwnershipRequest(bob.Id));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadFromJsonAsync<GroupDto>())!.OwnerUserId.Should().Be(bob.Id);
+        (await alice.Client.PutAsJsonAsync($"/api/groups/{group.Id}", new UpdateGroupRequest("Beach")))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await bob.Client.PutAsJsonAsync($"/api/groups/{group.Id}", new UpdateGroupRequest("Beach")))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task ManagerLeaves_TheMemberWhoJoinedFirstTakesOver()
+    {
+        var alice = await factory.CreateUserAsync("Alice");
+        var bob = await factory.CreateUserAsync("Bob");
+        var carol = await factory.CreateUserAsync("Carol");
+        var group = await alice.CreateGroupAsync("Trip", carol, bob);
+
+        (await alice.Client.DeleteAsync($"/api/groups/{group.Id}/members/{alice.Id}"))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var after = (await bob.Client.GetFromJsonAsync<GroupDto>($"/api/groups/{group.Id}"))!;
+        after.OwnerUserId.Should().Be(carol.Id);
     }
 }

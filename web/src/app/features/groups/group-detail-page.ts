@@ -59,9 +59,8 @@ export class GroupDetailPage {
     stream: ({ params: id }) => this.groupsApi.get(id),
   });
 
-  protected readonly isCreator = computed(
-    () =>
-      this.group.hasValue() && this.group.value().createdByUserId === this.auth.currentUser()?.id,
+  protected readonly isManager = computed(
+    () => this.group.hasValue() && this.group.value().ownerUserId === this.auth.currentUser()?.id,
   );
 
   protected readonly notFound = computed(() => {
@@ -74,6 +73,11 @@ export class GroupDetailPage {
   /** The members tab returns the updated group; no need to fetch it again. */
   protected onGroupChanged(group: Group): void {
     this.group.set(group);
+  }
+
+  protected onLeft(): void {
+    this.notify('members.leftGroup');
+    void this.router.navigate(['/groups']);
   }
 
   protected rename(group: Group): void {

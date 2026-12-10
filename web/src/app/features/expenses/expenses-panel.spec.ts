@@ -18,9 +18,10 @@ describe('ExpensesPanel', () => {
     amount: 90,
     date: '2026-11-04',
     paidByUserId: BOB.id,
+    splitMethod: 'Equal',
     shares: [
-      { userId: ALICE.id, amount: 45 },
-      { userId: BOB.id, amount: 45 },
+      { userId: ALICE.id, amount: 45, value: null },
+      { userId: BOB.id, amount: 45, value: null },
     ],
   };
 
@@ -61,6 +62,34 @@ describe('ExpensesPanel', () => {
     expect(items[0].textContent).toContain('Paid by Bob');
     expect(items[0].textContent).toContain('Your share: R$45.00');
     expect(element.querySelector('.total .value')!.textContent).toContain('R$120.00');
+  });
+
+  it('says how an expense was split unless it is equal among everyone, and when you are left out', async () => {
+    const element = await renderWith([
+      dinner,
+      {
+        ...dinner,
+        id: 'e2',
+        description: 'Wine',
+        splitMethod: 'Percentage',
+        shares: [
+          { userId: ALICE.id, amount: 30, value: 30 },
+          { userId: BOB.id, amount: 60, value: 70 },
+        ],
+      },
+      {
+        ...dinner,
+        id: 'e3',
+        description: 'Taxi',
+        shares: [{ userId: BOB.id, amount: 90, value: null }],
+      },
+    ]);
+
+    const items = element.querySelectorAll('.expense');
+    expect(items[0].textContent).not.toContain('split');
+    expect(items[1].textContent).toContain('split by percentage');
+    expect(items[2].textContent).toContain('split among 1');
+    expect(items[2].textContent).toContain('You are not part of it');
   });
 
   it('shows an empty state when there are no expenses', async () => {
@@ -139,7 +168,7 @@ describe('ExpensesPanel dialog results', () => {
 
     const post = httpTesting.expectOne({ method: 'POST', url: expensesUrl });
     expect(post.request.body).toEqual(request);
-    post.flush({ ...request, id: 'e1', groupId: TRIP.id, shares: [] });
+    post.flush({ ...request, id: 'e1', groupId: TRIP.id, splitMethod: 'Equal', shares: [] });
     TestBed.tick(); // the list reloads after a successful save
     httpTesting.expectOne({ method: 'GET', url: expensesUrl }).flush([]);
   });

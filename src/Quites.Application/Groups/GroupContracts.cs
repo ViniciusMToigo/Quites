@@ -15,6 +15,10 @@ public sealed record UpdateGroupRequest(string Name, string? Currency = null);
 
 public sealed record AddMemberRequest(string Email);
 
+/// <summary>The member who becomes the group's new manager.</summary>
+public sealed record TransferOwnershipRequest(Guid UserId);
+
 public sealed record GroupSummaryDto(Guid Id, string Name, int MemberCount, string? Currency);
 
-public sealed record GroupDto(Guid Id, string Name, Guid CreatedByUserId, IReadOnlyList<UserDto> Members, string? Currency);
+/// <summary>OwnerUserId: the member who manages the group (see Group.OwnerUserId).</summary>
+public sealed record GroupDto(Guid Id, string Name, Guid OwnerUserId, IReadOnlyList<UserDto> Members, string? Currency);

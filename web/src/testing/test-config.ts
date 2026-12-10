@@ -21,7 +21,7 @@ export function sessionFor(user: User, expiresInMinutes = 60): AuthResponse {
 export const TRIP: Group = {
   id: 'trip-id',
   name: 'Trip to Floripa',
-  createdByUserId: ALICE.id,
+  ownerUserId: ALICE.id,
   members: [ALICE, BOB],
   currency: 'BRL',
 };

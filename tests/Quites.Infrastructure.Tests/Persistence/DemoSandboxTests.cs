@@ -37,10 +37,10 @@ public class DemoSandboxTests(PostgresFixture fixture) : DatabaseTest(fixture)
         people.Select(u => u.Name).Should().BeEquivalentTo(["Alice", "Bob", "Carol"]);
         var ids = people.Select(u => u.Id).ToList();
         var trip = await db.Groups.Include(g => g.Members)
-            .SingleAsync(g => g.Name == DemoData.TripGroupName && ids.Contains(g.CreatedByUserId), Ct);
+            .SingleAsync(g => g.Name == DemoData.TripGroupName && ids.Contains(g.OwnerUserId), Ct);
         trip.Members.Should().HaveCount(3);
         trip.Currency.Should().Be("BRL");
-        (await db.Expenses.CountAsync(e => e.GroupId == trip.Id, Ct)).Should().Be(4);
+        (await db.Expenses.CountAsync(e => e.GroupId == trip.Id, Ct)).Should().Be(5);
         (await db.Settlements.CountAsync(s => s.GroupId == trip.Id, Ct)).Should().Be(1);
     }
 
@@ -68,8 +68,8 @@ public class DemoSandboxTests(PostgresFixture fixture) : DatabaseTest(fixture)
         (await CountUsersAsync(deleted.DemoSandboxId!.Value)).Should().Be(0);
         (await CountUsersAsync(kept.DemoSandboxId!.Value)).Should().Be(3);
         await using var check = NewContext();
-        (await check.Groups.AnyAsync(g => g.CreatedByUserId == deleted.Id, Ct)).Should().BeFalse();
-        (await check.Groups.AnyAsync(g => g.CreatedByUserId == kept.Id, Ct)).Should().BeTrue();
+        (await check.Groups.AnyAsync(g => g.OwnerUserId == deleted.Id, Ct)).Should().BeFalse();
+        (await check.Groups.AnyAsync(g => g.OwnerUserId == kept.Id, Ct)).Should().BeTrue();
     }
 
     [Fact]

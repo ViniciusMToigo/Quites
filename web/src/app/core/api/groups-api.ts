@@ -36,4 +36,17 @@ export class GroupsApi {
   addMember(groupId: string, email: string): Observable<Group> {
     return this.http.post<Group>(`${this.baseUrl}/${groupId}/members`, { email });
   }
+
+  /**
+   * Removes a member; with the current user's own id, they leave the group. 409 if the person still
+   * owes or is owed money, 403 if someone other than the manager removes another member.
+   */
+  removeMember(groupId: string, userId: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${groupId}/members/${userId}`);
+  }
+
+  /** Hands the group over to another member. Manager only. */
+  transferOwnership(groupId: string, userId: string): Observable<Group> {
+    return this.http.put<Group>(`${this.baseUrl}/${groupId}/owner`, { userId });
+  }
 }

@@ -52,6 +52,12 @@ describe('API clients', () => {
 
     groups.addMember('g1', 'bob@quites.dev').subscribe();
     expectCall('POST', `${api}/groups/g1/members`, { email: 'bob@quites.dev' });
+
+    groups.removeMember('g1', 'u2').subscribe();
+    expectCall('DELETE', `${api}/groups/g1/members/u2`);
+
+    groups.transferOwnership('g1', 'u2').subscribe();
+    expectCall('PUT', `${api}/groups/g1/owner`, { userId: 'u2' });
   });
 
   it('ExpensesApi', () => {

@@ -20,6 +20,9 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
 
         builder.Property(e => e.Date);
 
+        // Stored by name ("Percentage"), readable in the database and safe if the enum is reordered.
+        builder.Property(e => e.SplitMethod).HasConversion<string>().HasMaxLength(20);
+
         // Deleting a group deletes its expenses.
         builder.HasOne<Group>()
             .WithMany()

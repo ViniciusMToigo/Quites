@@ -5,7 +5,9 @@ using Quites.Application.Abstractions.Persistence;
 using Quites.Application.Common.Exceptions;
 using Quites.Application.Groups;
 using Quites.Domain.Common;
+using Quites.Domain.Expenses;
 using Quites.Domain.Groups;
+using Quites.Domain.Settlements;
 using Quites.Domain.Users;
 using static Quites.Application.Tests.TestData;
 
@@ -31,7 +33,8 @@ public class GroupServiceTests
             _unitOfWork,
             new CreateGroupRequestValidator(),
             new UpdateGroupRequestValidator(),
-            new AddMemberRequestValidator());
+            new AddMemberRequestValidator(),
+            new TransferOwnershipRequestValidator());
     }
 
     private Group StoredGroup(User creator, params User[] others)
@@ -47,7 +50,7 @@ public class GroupServiceTests
         var result = await _sut.CreateAsync(Alice.Id, new CreateGroupRequest("Trip to Floripa", "BRL"), Ct);
 
         result.Name.Should().Be("Trip to Floripa");
-        result.CreatedByUserId.Should().Be(Alice.Id);
+        result.OwnerUserId.Should().Be(Alice.Id);
         result.Members.Should().ContainSingle().Which.Name.Should().Be("Alice");
         _groups.Received(1).Add(Arg.Is<Group>(g => g.Id == result.Id && g.IsMember(Alice.Id)));
         await _unitOfWork.Received(1).SaveChangesAsync(Ct);
@@ -293,5 +296,139 @@ public class GroupServiceTests
         var act = () => _sut.AddMemberAsync(demoAlice.Id, group.Id, new AddMemberRequest("bob@example.com"), Ct);
 
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    private void WithExpenses(Group group, params Expense[] groupExpenses)
+    {
+        _expenses.GetByGroupAsync(group.Id, Ct).Returns(groupExpenses);
+        _settlements.GetByGroupAsync(group.Id, Ct).Returns(Array.Empty<Settlement>());
+    }
+
+    [Fact]
+    public async Task RemoveMemberAsync_LeavingWithZeroBalance_RemovesThemAndSaves()
+    {
+        var group = StoredGroup(Alice, Bob, Carol);
+        WithExpenses(group);
+
+        await _sut.RemoveMemberAsync(Bob.Id, group.Id, Bob.Id, Ct);
+
+        group.IsMember(Bob.Id).Should().BeFalse();
+        _groups.DidNotReceive().Remove(Arg.Any<Group>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task RemoveMemberAsync_LeavingWhileOwingMoney_ThrowsConflictAndSavesNothing()
+    {
+        var group = StoredGroup(Alice, Bob);
+        WithExpenses(group, Expense.Create(group, "Dinner", 90m, Today, Alice.Id));
+
+        var act = () => _sut.RemoveMemberAsync(Bob.Id, group.Id, Bob.Id, Ct);
+
+        await act.Should().ThrowAsync<ConflictException>().WithMessage("*before leaving*");
+        group.IsMember(Bob.Id).Should().BeTrue();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task RemoveMemberAsync_SettledUp_AllowsLeaving()
+    {
+        var group = StoredGroup(Alice, Bob);
+        _expenses.GetByGroupAsync(group.Id, Ct).Returns(new[] { Expense.Create(group, "Dinner", 90m, Today, Alice.Id) });
+        _settlements.GetByGroupAsync(group.Id, Ct)
+            .Returns(new[] { Settlement.Create(group, Bob.Id, Alice.Id, 45m, Today) });
+
+        await _sut.RemoveMemberAsync(Bob.Id, group.Id, Bob.Id, Ct);
+
+        group.IsMember(Bob.Id).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RemoveMemberAsync_ManagerRemovesSomeone_RemovesThem()
+    {
+        var group = StoredGroup(Alice, Bob);
+        WithExpenses(group);
+
+        await _sut.RemoveMemberAsync(Alice.Id, group.Id, Bob.Id, Ct);
+
+        group.IsMember(Bob.Id).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RemoveMemberAsync_NonManagerRemovesSomeoneElse_ThrowsForbidden()
+    {
+        var group = StoredGroup(Alice, Bob, Carol);
+        WithExpenses(group);
+
+        var act = () => _sut.RemoveMemberAsync(Bob.Id, group.Id, Carol.Id, Ct);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+        group.IsMember(Carol.Id).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task RemoveMemberAsync_SomeoneNotInTheGroup_ThrowsNotFound()
+    {
+        var group = StoredGroup(Alice, Bob);
+        WithExpenses(group);
+
+        var act = () => _sut.RemoveMemberAsync(Alice.Id, group.Id, Dave.Id, Ct);
+
+        await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task RemoveMemberAsync_ManagerLeaves_TheNextMemberTakesOver()
+    {
+        var group = StoredGroup(Alice, Bob, Carol);
+        WithExpenses(group);
+
+        await _sut.RemoveMemberAsync(Alice.Id, group.Id, Alice.Id, Ct);
+
+        group.OwnerUserId.Should().Be(Bob.Id);
+    }
+
+    [Fact]
+    public async Task RemoveMemberAsync_LastMemberLeaves_DeletesTheGroup()
+    {
+        var group = StoredGroup(Alice);
+        WithExpenses(group);
+
+        await _sut.RemoveMemberAsync(Alice.Id, group.Id, Alice.Id, Ct);
+
+        _groups.Received(1).Remove(group);
+        await _unitOfWork.Received(1).SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task TransferOwnershipAsync_AsManager_HandsTheGroupOver()
+    {
+        var group = StoredGroup(Alice, Bob);
+
+        var result = await _sut.TransferOwnershipAsync(Alice.Id, group.Id, new TransferOwnershipRequest(Bob.Id), Ct);
+
+        result.OwnerUserId.Should().Be(Bob.Id);
+        await _unitOfWork.Received(1).SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task TransferOwnershipAsync_AsOtherMember_ThrowsForbidden()
+    {
+        var group = StoredGroup(Alice, Bob);
+
+        var act = () => _sut.TransferOwnershipAsync(Bob.Id, group.Id, new TransferOwnershipRequest(Bob.Id), Ct);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task TransferOwnershipAsync_ToSomeoneOutside_ThrowsDomainException()
+    {
+        var group = StoredGroup(Alice, Bob);
+
+        var act = () => _sut.TransferOwnershipAsync(Alice.Id, group.Id, new TransferOwnershipRequest(Dave.Id), Ct);
+
+        await act.Should().ThrowAsync<DomainException>();
+        group.OwnerUserId.Should().Be(Alice.Id);
     }
 }

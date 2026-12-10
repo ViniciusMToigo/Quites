@@ -176,4 +176,71 @@ public class ExpenseTests
 
         act.Should().Throw<DomainException>().WithMessage("*currency*");
     }
+
+    [Fact]
+    public void Create_WithSplit_DividesAsGivenAndKeepsTheValues()
+    {
+        var group = GroupWith(Alice, Bob, Carol);
+        var split = new ExpenseSplit(SplitMethod.Percentage, [new SplitPart(Alice, 40m), new SplitPart(Bob, 60m)]);
+
+        var expense = Expense.Create(group, "Electricity", 250m, Today, Alice, split);
+
+        expense.SplitMethod.Should().Be(SplitMethod.Percentage);
+        expense.Shares.Should().BeEquivalentTo(new[]
+        {
+            new { UserId = Alice, Amount = 100m, Value = (decimal?)40m },
+            new { UserId = Bob, Amount = 150m, Value = (decimal?)60m },
+        });
+    }
+
+    [Fact]
+    public void Create_WithoutSplit_IsEqualAmongEveryoneWithoutValues()
+    {
+        var expense = Expense.Create(GroupWith(Alice, Bob), "Dinner", 90m, Today, Alice);
+
+        expense.SplitMethod.Should().Be(SplitMethod.Equal);
+        expense.Shares.Should().OnlyContain(s => s.Value == null);
+    }
+
+    [Fact]
+    public void Create_SplitWithSomeoneOutsideTheGroup_Throws()
+    {
+        var group = GroupWith(Alice, Bob);
+
+        var act = () => Expense.Create(group, "Dinner", 90m, Today, Alice, ExpenseSplit.EqualAmong([Alice, Dave]));
+
+        act.Should().Throw<DomainException>().WithMessage("*member of the group*");
+    }
+
+    [Fact]
+    public void Update_ChangingTheSplit_ReplacesSharesAndValues()
+    {
+        var group = GroupWith(Alice, Bob, Carol);
+        var expense = Expense.Create(group, "Dinner", 90m, Today, Alice);
+
+        expense.Update(group, "Dinner", 90m, Today, Alice,
+            new ExpenseSplit(SplitMethod.Shares, [new SplitPart(Alice, 2m), new SplitPart(Bob, 1m)]));
+
+        expense.SplitMethod.Should().Be(SplitMethod.Shares);
+        expense.Shares.Should().BeEquivalentTo(new[]
+        {
+            new { UserId = Alice, Amount = 60m, Value = (decimal?)2m },
+            new { UserId = Bob, Amount = 30m, Value = (decimal?)1m },
+        });
+    }
+
+    [Fact]
+    public void Update_InvalidSplit_LeavesTheExpenseUntouched()
+    {
+        var group = GroupWith(Alice, Bob);
+        var expense = Expense.Create(group, "Dinner", 90m, Today, Alice);
+
+        var act = () => expense.Update(group, "Lunch", 90m, Today, Alice,
+            new ExpenseSplit(SplitMethod.Exact, [new SplitPart(Alice, 10m), new SplitPart(Bob, 10m)]));
+
+        act.Should().Throw<DomainException>();
+        expense.Description.Should().Be("Dinner");
+        expense.SplitMethod.Should().Be(SplitMethod.Equal);
+        expense.Shares.Should().OnlyContain(s => s.Amount == 45m);
+    }
 }

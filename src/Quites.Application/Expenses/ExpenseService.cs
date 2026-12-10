@@ -18,7 +18,8 @@ public sealed class ExpenseService(
         await validator.ValidateAndThrowAsync(request, cancellationToken);
 
         var group = await groups.GetForMemberAsync(groupId, currentUserId, cancellationToken);
-        var expense = Expense.Create(group, request.Description, request.Amount, request.Date, request.PaidByUserId);
+        var expense = Expense.Create(
+            group, request.Description, request.Amount, request.Date, request.PaidByUserId, request.ToSplit());
 
         expenses.Add(expense);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -49,7 +50,7 @@ public sealed class ExpenseService(
         await validator.ValidateAndThrowAsync(request, cancellationToken);
 
         var (expense, group) = await GetForMemberAsync(expenseId, currentUserId, cancellationToken);
-        expense.Update(group, request.Description, request.Amount, request.Date, request.PaidByUserId);
+        expense.Update(group, request.Description, request.Amount, request.Date, request.PaidByUserId, request.ToSplit());
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return ExpenseDto.From(expense);

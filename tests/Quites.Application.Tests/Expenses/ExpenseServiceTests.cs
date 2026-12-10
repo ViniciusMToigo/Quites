@@ -161,4 +161,40 @@ public class ExpenseServiceTests
         await act.Should().ThrowAsync<NotFoundException>();
         _expenses.DidNotReceive().Remove(Arg.Any<Expense>());
     }
+
+    [Fact]
+    public async Task CreateAsync_WithSplit_DividesAsRequested()
+    {
+        var request = Dinner() with
+        {
+            Split = new ExpenseSplitRequest(SplitMethod.Exact, [new SplitPartRequest(Alice.Id, 60m), new SplitPartRequest(Bob.Id, 30m)]),
+        };
+
+        var result = await _sut.CreateAsync(Alice.Id, _group.Id, request, Ct);
+
+        result.SplitMethod.Should().Be(SplitMethod.Exact);
+        result.Shares.Should().BeEquivalentTo(new[]
+        {
+            new ExpenseShareDto(Alice.Id, 60m, 60m),
+            new ExpenseShareDto(Bob.Id, 30m, 30m),
+        });
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WithSplit_ReplacesTheSplit()
+    {
+        var expense = StoredExpense();
+        var request = Dinner() with
+        {
+            Split = new ExpenseSplitRequest(SplitMethod.Equal, [new SplitPartRequest(Bob.Id), new SplitPartRequest(Carol.Id)]),
+        };
+
+        var result = await _sut.UpdateAsync(Alice.Id, expense.Id, request, Ct);
+
+        result.Shares.Should().BeEquivalentTo(new[]
+        {
+            new ExpenseShareDto(Bob.Id, 45m, null),
+            new ExpenseShareDto(Carol.Id, 45m, null),
+        });
+    }
 }

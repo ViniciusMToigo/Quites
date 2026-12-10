@@ -18,5 +18,8 @@ internal sealed class GroupMemberConfiguration : IEntityTypeConfiguration<GroupM
             .WithMany()
             .HasForeignKey(m => m.UserId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // When they joined: if the manager leaves, the member who joined first takes over.
+        builder.Property<DateTimeOffset>(QuitesDbContext.CreatedAtColumn);
     }
 }
