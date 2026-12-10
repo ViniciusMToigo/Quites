@@ -69,6 +69,8 @@ describe('MembersPanel', () => {
       );
     await fixture.whenStable();
 
-    expect(element.querySelector('.hint-error')?.textContent).toContain('was not found');
+    expect(element.querySelector('.hint-error')?.textContent).toContain(
+      'No Racha account uses this email.',
+    );
   });
 });

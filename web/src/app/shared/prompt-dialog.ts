@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { TranslocoPipe } from '@jsverse/transloco';
 
 export interface PromptDialogData {
   title: string;
@@ -21,6 +22,7 @@ export interface PromptDialogData {
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    TranslocoPipe,
   ],
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
@@ -30,13 +32,13 @@ export interface PromptDialogData {
           <mat-label>{{ data.label }}</mat-label>
           <input matInput formControlName="text" [maxlength]="maxLength" cdkFocusInitial />
           @if (text.hasError('required')) {
-            <mat-error>This field is required.</mat-error>
+            <mat-error>{{ 'common.requiredField' | transloco }}</mat-error>
           }
         </mat-form-field>
       </mat-dialog-content>
       <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancel</button>
-        <button mat-flat-button type="submit">Save</button>
+        <button mat-button type="button" mat-dialog-close>{{ 'common.cancel' | transloco }}</button>
+        <button mat-flat-button type="submit">{{ 'common.save' | transloco }}</button>
       </mat-dialog-actions>
     </form>
   `,

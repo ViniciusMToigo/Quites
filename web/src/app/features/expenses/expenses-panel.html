@@ -1,24 +1,26 @@
 <div class="toolbar">
   <div class="total">
-    <span class="label">Total spent</span>
-    <span class="value">{{ total() | currency: 'BRL' }}</span>
+    <span class="label">{{ 'expenses.total' | transloco }}</span>
+    <span class="value">{{ total() | money }}</span>
   </div>
   <button mat-flat-button type="button" (click)="add()">
     <mat-icon>add</mat-icon>
-    Add expense
+    {{ 'expenses.add' | transloco }}
   </button>
 </div>
 
 @if (expenses.isLoading() && !expenses.hasValue()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Loading expenses" />
+  <mat-progress-bar mode="indeterminate" [attr.aria-label]="'expenses.loading' | transloco" />
 } @else if (expenses.error()) {
-  <p class="state-message error" role="alert">{{ errorMessage(expenses.error()) }}</p>
-  <button mat-button type="button" (click)="expenses.reload()">Try again</button>
+  <p class="state-message error" role="alert">{{ errorKey(expenses.error()) | transloco }}</p>
+  <button mat-button type="button" (click)="expenses.reload()">
+    {{ 'common.tryAgain' | transloco }}
+  </button>
 } @else if (expenses.hasValue()) {
   @if (expenses.value().length === 0) {
     <div class="state-message">
       <mat-icon aria-hidden="true">receipt_long</mat-icon>
-      <p>No expenses yet. Add the first one!</p>
+      <p>{{ 'expenses.empty' | transloco }}</p>
     </div>
   } @else {
     <ul class="expense-list">
@@ -27,20 +29,25 @@
           <div class="info">
             <span class="description">{{ expense.description }}</span>
             <span class="meta">
-              {{ expense.date | date: 'mediumDate' }} · Paid by {{ payerName(expense) }}
+              {{ expense.date | date: 'mediumDate' : undefined : language.locale() }} ·
+              {{ 'expenses.paidBy' | transloco: { name: payerName(expense) } }}
             </span>
           </div>
           <div class="amounts">
-            <span class="amount">{{ expense.amount | currency: 'BRL' }}</span>
-            <span class="share">Your share: {{ myShare(expense) | currency: 'BRL' }}</span>
+            <span class="amount">{{ expense.amount | money }}</span>
+            <span class="share">
+              {{ 'expenses.yourShare' | transloco: { amount: (myShare(expense) | money) } }}
+            </span>
           </div>
           <div class="actions">
             <button
               mat-icon-button
               type="button"
               (click)="edit(expense)"
-              matTooltip="Edit"
-              [attr.aria-label]="'Edit ' + expense.description"
+              [matTooltip]="'expenses.edit' | transloco"
+              [attr.aria-label]="
+                'expenses.editNamed' | transloco: { description: expense.description }
+              "
             >
               <mat-icon>edit</mat-icon>
             </button>
@@ -48,8 +55,10 @@
               mat-icon-button
               type="button"
               (click)="remove(expense)"
-              matTooltip="Delete"
-              [attr.aria-label]="'Delete ' + expense.description"
+              [matTooltip]="'common.delete' | transloco"
+              [attr.aria-label]="
+                'expenses.deleteNamed' | transloco: { description: expense.description }
+              "
             >
               <mat-icon>delete</mat-icon>
             </button>

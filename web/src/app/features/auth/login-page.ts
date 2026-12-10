@@ -8,7 +8,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { errorMessage } from '../../core/http/problem-details';
+import { errorKey } from '../../core/http/problem-details';
+import { TranslocoPipe } from '@jsverse/transloco';
 
 /** Seeded by the API in Development (see DemoData in the backend). */
 export const DEMO_ACCOUNT = { email: 'alice@racha.dev', password: 'Demo123!' };
@@ -24,6 +25,7 @@ export const DEMO_ACCOUNT = { email: 'alice@racha.dev', password: 'Demo123!' };
     MatButtonModule,
     MatIconModule,
     MatProgressBarModule,
+    TranslocoPipe,
   ],
   templateUrl: './login-page.html',
   styleUrl: './auth-page.scss',
@@ -37,6 +39,7 @@ export class LoginPage {
 
   protected readonly demoAccount = DEMO_ACCOUNT;
   protected readonly submitting = signal(false);
+  /** Translation key of the error to show, so it follows language changes. */
   protected readonly error = signal<string | null>(null);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
@@ -60,7 +63,7 @@ export class LoginPage {
     this.auth.login(this.form.getRawValue()).subscribe({
       next: () => void this.router.navigateByUrl(safeReturnUrl(this.returnUrl())),
       error: (error: unknown) => {
-        this.error.set(errorMessage(error));
+        this.error.set(errorKey(error, { 401: 'auth.login.invalidCredentials' }));
         this.submitting.set(false);
       },
     });

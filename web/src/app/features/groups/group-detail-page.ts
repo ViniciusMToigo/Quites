@@ -9,10 +9,12 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { Router, RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { filter, switchMap } from 'rxjs';
 import { GroupsApi } from '../../core/api/groups-api';
 import { AuthService } from '../../core/auth/auth.service';
-import { errorMessage } from '../../core/http/problem-details';
+import { errorKey } from '../../core/http/problem-details';
+import { LanguageService } from '../../core/i18n/language';
 import { Group } from '../../core/models/api.models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
 import { PromptDialog, PromptDialogData } from '../../shared/prompt-dialog';
@@ -30,6 +32,7 @@ import { MembersPanel } from './members-panel';
     MatIconModule,
     MatMenuModule,
     MatProgressBarModule,
+    TranslocoPipe,
     ExpensesPanel,
     BalancesPanel,
     MembersPanel,
@@ -43,6 +46,7 @@ export class GroupDetailPage {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
+  private readonly language = inject(LanguageService);
 
   /** The :groupId route parameter, bound by withComponentInputBinding. */
   readonly groupId = input.required<string>();
@@ -62,7 +66,7 @@ export class GroupDetailPage {
     return error instanceof HttpErrorResponse && error.status === 404;
   });
 
-  protected readonly errorMessage = errorMessage;
+  protected readonly errorKey = errorKey;
 
   /** The members tab returns the updated group; no need to fetch it again. */
   protected onGroupChanged(group: Group): void {
@@ -72,7 +76,11 @@ export class GroupDetailPage {
   protected rename(group: Group): void {
     this.dialog
       .open<PromptDialog, PromptDialogData, string>(PromptDialog, {
-        data: { title: 'Rename group', label: 'Group name', value: group.name },
+        data: {
+          title: this.language.translate('group.renameTitle'),
+          label: this.language.translate('group.nameLabel'),
+          value: group.name,
+        },
       })
       .afterClosed()
       .pipe(
@@ -82,9 +90,9 @@ export class GroupDetailPage {
       .subscribe({
         next: (updated) => {
           this.group.set(updated);
-          this.snackBar.open('Group renamed.', undefined, { duration: 3000 });
+          this.notify('group.renamed');
         },
-        error: (error: unknown) => this.snackBar.open(errorMessage(error), 'Dismiss'),
+        error: (error: unknown) => this.showError(error),
       });
   }
 
@@ -92,9 +100,9 @@ export class GroupDetailPage {
     this.dialog
       .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
         data: {
-          title: `Delete "${group.name}"?`,
-          message: 'All of its expenses will be deleted too. This cannot be undone.',
-          confirmLabel: 'Delete group',
+          title: this.language.translate('group.deleteTitle', { name: group.name }),
+          message: this.language.translate('group.deleteMessage'),
+          confirmLabel: this.language.translate('group.delete'),
         },
       })
       .afterClosed()
@@ -104,10 +112,21 @@ export class GroupDetailPage {
       )
       .subscribe({
         next: () => {
-          this.snackBar.open('Group deleted.', undefined, { duration: 3000 });
+          this.notify('group.deleted');
           void this.router.navigate(['/groups']);
         },
-        error: (error: unknown) => this.snackBar.open(errorMessage(error), 'Dismiss'),
+        error: (error: unknown) => this.showError(error),
       });
+  }
+
+  private notify(key: string): void {
+    this.snackBar.open(this.language.translate(key), undefined, { duration: 3000 });
+  }
+
+  private showError(error: unknown): void {
+    this.snackBar.open(
+      this.language.translate(errorKey(error)),
+      this.language.translate('common.dismiss'),
+    );
   }
 }

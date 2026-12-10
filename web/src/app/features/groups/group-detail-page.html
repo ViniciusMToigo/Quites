@@ -1,24 +1,30 @@
 <a mat-button routerLink="/groups" class="back-link">
   <mat-icon>arrow_back</mat-icon>
-  My groups
+  {{ 'group.back' | transloco }}
 </a>
 
 @if (group.isLoading() && !group.hasValue()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Loading group" />
+  <mat-progress-bar mode="indeterminate" [attr.aria-label]="'group.loading' | transloco" />
 } @else if (notFound()) {
   <div class="state-message">
     <mat-icon aria-hidden="true">search_off</mat-icon>
-    <p>This group doesn't exist or you're not a member of it.</p>
+    <p>{{ 'group.notFound' | transloco }}</p>
   </div>
 } @else if (group.error()) {
-  <p class="state-message error" role="alert">{{ errorMessage(group.error()) }}</p>
+  <p class="state-message error" role="alert">{{ errorKey(group.error()) | transloco }}</p>
 } @else if (group.hasValue()) {
   @let current = group.value();
 
   <header class="page-header">
     <div>
       <h1>{{ current.name }}</h1>
-      <p>{{ current.members.length }} {{ current.members.length === 1 ? 'member' : 'members' }}</p>
+      <p>
+        {{
+          current.members.length === 1
+            ? ('common.oneMember' | transloco)
+            : ('common.manyMembers' | transloco: { count: current.members.length })
+        }}
+      </p>
     </div>
 
     @if (isCreator()) {
@@ -26,36 +32,36 @@
         mat-icon-button
         type="button"
         [matMenuTriggerFor]="groupMenu"
-        aria-label="Group options"
+        [attr.aria-label]="'group.options' | transloco"
       >
         <mat-icon>more_vert</mat-icon>
       </button>
       <mat-menu #groupMenu="matMenu">
         <button mat-menu-item type="button" (click)="rename(current)">
           <mat-icon>edit</mat-icon>
-          <span>Rename</span>
+          <span>{{ 'group.rename' | transloco }}</span>
         </button>
         <button mat-menu-item type="button" (click)="delete(current)">
           <mat-icon>delete</mat-icon>
-          <span>Delete group</span>
+          <span>{{ 'group.delete' | transloco }}</span>
         </button>
       </mat-menu>
     }
   </header>
 
   <mat-tab-group mat-stretch-tabs="false" animationDuration="150ms">
-    <mat-tab label="Expenses">
+    <mat-tab [label]="'group.tabs.expenses' | transloco">
       <ng-template matTabContent>
         <app-expenses-panel [group]="current" />
       </ng-template>
     </mat-tab>
     <!-- Lazy tab content is recreated on every visit, so balances are always fresh. -->
-    <mat-tab label="Balances">
+    <mat-tab [label]="'group.tabs.balances' | transloco">
       <ng-template matTabContent>
         <app-balances-panel [groupId]="current.id" />
       </ng-template>
     </mat-tab>
-    <mat-tab label="Members">
+    <mat-tab [label]="'group.tabs.members' | transloco">
       <ng-template matTabContent>
         <app-members-panel [group]="current" (groupChange)="onGroupChanged($event)" />
       </ng-template>

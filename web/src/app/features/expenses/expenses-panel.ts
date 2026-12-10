@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -7,10 +7,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { Observable, filter, switchMap } from 'rxjs';
 import { ExpensesApi } from '../../core/api/expenses-api';
 import { AuthService } from '../../core/auth/auth.service';
-import { errorMessage } from '../../core/http/problem-details';
+import { errorKey } from '../../core/http/problem-details';
+import { LanguageService } from '../../core/i18n/language';
+import { MoneyPipe } from '../../core/i18n/money.pipe';
 import { Expense, ExpenseRequest, Group } from '../../core/models/api.models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
 import { ExpenseDialog, ExpenseDialogData } from './expense-dialog';
@@ -19,8 +22,9 @@ import { ExpenseDialog, ExpenseDialogData } from './expense-dialog';
 @Component({
   selector: 'app-expenses-panel',
   imports: [
-    CurrencyPipe,
     DatePipe,
+    MoneyPipe,
+    TranslocoPipe,
     MatButtonModule,
     MatIconModule,
     MatProgressBarModule,
@@ -34,6 +38,7 @@ export class ExpensesPanel {
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  protected readonly language = inject(LanguageService);
 
   readonly group = input.required<Group>();
 
@@ -50,10 +55,13 @@ export class ExpensesPanel {
     () => new Map(this.group().members.map((member) => [member.id, member.name])),
   );
 
-  protected readonly errorMessage = errorMessage;
+  protected readonly errorKey = errorKey;
 
   protected payerName(expense: Expense): string {
-    return this.memberNames().get(expense.paidByUserId) ?? 'Former member';
+    return (
+      this.memberNames().get(expense.paidByUserId) ??
+      this.language.translate('expenses.formerMember')
+    );
   }
 
   /** What the current user owes for this expense (0 if they're not part of the split). */
@@ -66,7 +74,7 @@ export class ExpensesPanel {
     this.openDialog(
       undefined,
       (request) => this.expensesApi.create(this.group().id, request),
-      'Expense added.',
+      'expenses.added',
     );
   }
 
@@ -74,7 +82,7 @@ export class ExpensesPanel {
     this.openDialog(
       expense,
       (request) => this.expensesApi.update(expense.id, request),
-      'Expense updated.',
+      'expenses.updated',
     );
   }
 
@@ -82,8 +90,10 @@ export class ExpensesPanel {
     this.dialog
       .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
         data: {
-          title: 'Delete expense?',
-          message: `"${expense.description}" will be removed from the group.`,
+          title: this.language.translate('expenses.deleteTitle'),
+          message: this.language.translate('expenses.deleteMessage', {
+            description: expense.description,
+          }),
         },
       })
       .afterClosed()
@@ -92,15 +102,15 @@ export class ExpensesPanel {
         switchMap(() => this.expensesApi.delete(expense.id)),
       )
       .subscribe({
-        next: () => this.done('Expense deleted.'),
-        error: (error: unknown) => this.snackBar.open(errorMessage(error), 'Dismiss'),
+        next: () => this.done('expenses.deleted'),
+        error: (error: unknown) => this.showError(error),
       });
   }
 
   private openDialog(
     expense: Expense | undefined,
     send: (request: ExpenseRequest) => Observable<Expense>,
-    successMessage: string,
+    successKey: string,
   ): void {
     const data: ExpenseDialogData = {
       members: this.group().members,
@@ -119,13 +129,20 @@ export class ExpensesPanel {
         switchMap(send),
       )
       .subscribe({
-        next: () => this.done(successMessage),
-        error: (error: unknown) => this.snackBar.open(errorMessage(error), 'Dismiss'),
+        next: () => this.done(successKey),
+        error: (error: unknown) => this.showError(error),
       });
   }
 
-  private done(message: string): void {
+  private done(key: string): void {
     this.expenses.reload();
-    this.snackBar.open(message, undefined, { duration: 3000 });
+    this.snackBar.open(this.language.translate(key), undefined, { duration: 3000 });
+  }
+
+  private showError(error: unknown): void {
+    this.snackBar.open(
+      this.language.translate(errorKey(error)),
+      this.language.translate('common.dismiss'),
+    );
   }
 }

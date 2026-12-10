@@ -1,4 +1,5 @@
-import { Component, inject } from '@angular/core';
+import { formatNumber, getCurrencySymbol } from '@angular/common';
+import { Component, computed, inject } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -11,7 +12,13 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LanguageService } from '../../core/i18n/language';
+import { CURRENCY } from '../../core/i18n/money.pipe';
 import { Expense, ExpenseRequest, User } from '../../core/models/api.models';
+
+/** Same limit as the API. */
+const MAX_AMOUNT = 1_000_000;
 
 export interface ExpenseDialogData {
   members: User[];
@@ -30,6 +37,7 @@ export interface ExpenseDialogData {
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    TranslocoPipe,
   ],
   templateUrl: './expense-dialog.html',
   styles: `
@@ -55,6 +63,14 @@ export class ExpenseDialog {
   protected readonly data = inject<ExpenseDialogData>(MAT_DIALOG_DATA);
   protected readonly isEdit = this.data.expense !== undefined;
 
+  private readonly language = inject(LanguageService);
+  protected readonly currencySymbol = computed(() =>
+    getCurrencySymbol(CURRENCY, 'narrow', this.language.locale()),
+  );
+  protected readonly maxAmountText = computed(() =>
+    formatNumber(MAX_AMOUNT, this.language.locale()),
+  );
+
   protected readonly form = inject(FormBuilder).group({
     description: [
       this.data.expense?.description ?? '',
@@ -62,7 +78,7 @@ export class ExpenseDialog {
     ],
     amount: [
       this.data.expense?.amount ?? (null as number | null),
-      [Validators.required, Validators.min(0.01), Validators.max(1_000_000), atMostTwoDecimals],
+      [Validators.required, Validators.min(0.01), Validators.max(MAX_AMOUNT), atMostTwoDecimals],
     ],
     date: [this.data.expense?.date ?? todayIso(), Validators.required],
     paidByUserId: [

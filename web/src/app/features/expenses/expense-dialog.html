@@ -1,19 +1,23 @@
-<h2 mat-dialog-title>{{ isEdit ? 'Edit expense' : 'Add expense' }}</h2>
+<h2 mat-dialog-title>
+  {{ (isEdit ? 'expenses.dialog.editTitle' : 'expenses.dialog.addTitle') | transloco }}
+</h2>
 
 <form [formGroup]="form" (ngSubmit)="save()" novalidate>
   <mat-dialog-content>
     <div class="fields">
       <mat-form-field>
-        <mat-label>Description</mat-label>
+        <mat-label>{{ 'expenses.dialog.description' | transloco }}</mat-label>
         <input matInput formControlName="description" maxlength="200" cdkFocusInitial />
         @if (form.controls.description.invalid) {
-          <mat-error>Describe the expense.</mat-error>
+          <mat-error>{{ 'expenses.dialog.descriptionRequired' | transloco }}</mat-error>
         }
       </mat-form-field>
 
       <div class="row">
         <mat-form-field>
-          <mat-label>Amount (R$)</mat-label>
+          <mat-label>
+            {{ 'expenses.dialog.amount' | transloco: { symbol: currencySymbol() } }}
+          </mat-label>
           <input
             matInput
             type="number"
@@ -23,39 +27,45 @@
             formControlName="amount"
           />
           @if (form.controls.amount.hasError('required')) {
-            <mat-error>Amount is required.</mat-error>
+            <mat-error>{{ 'expenses.dialog.amountRequired' | transloco }}</mat-error>
           } @else if (form.controls.amount.hasError('min')) {
-            <mat-error>Must be greater than zero.</mat-error>
+            <mat-error>{{ 'expenses.dialog.amountMin' | transloco }}</mat-error>
           } @else if (form.controls.amount.hasError('max')) {
-            <mat-error>Must be at most 1,000,000.</mat-error>
+            <mat-error>
+              {{ 'expenses.dialog.amountMax' | transloco: { max: maxAmountText() } }}
+            </mat-error>
           } @else if (form.controls.amount.hasError('decimals')) {
-            <mat-error>Use at most two decimal places.</mat-error>
+            <mat-error>{{ 'expenses.dialog.amountDecimals' | transloco }}</mat-error>
           }
         </mat-form-field>
 
         <mat-form-field>
-          <mat-label>Date</mat-label>
+          <mat-label>{{ 'expenses.dialog.date' | transloco }}</mat-label>
           <input matInput type="date" formControlName="date" />
           @if (form.controls.date.invalid) {
-            <mat-error>Date is required.</mat-error>
+            <mat-error>{{ 'expenses.dialog.dateRequired' | transloco }}</mat-error>
           }
         </mat-form-field>
       </div>
 
       <mat-form-field>
-        <mat-label>Paid by</mat-label>
+        <mat-label>{{ 'expenses.dialog.paidBy' | transloco }}</mat-label>
         <mat-select formControlName="paidByUserId">
           @for (member of data.members; track member.id) {
             <mat-option [value]="member.id">{{ member.name }}</mat-option>
           }
         </mat-select>
-        <mat-hint>Split equally among all {{ data.members.length }} members.</mat-hint>
+        <mat-hint>
+          {{ 'expenses.dialog.splitHint' | transloco: { count: data.members.length } }}
+        </mat-hint>
       </mat-form-field>
     </div>
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
-    <button mat-button type="button" mat-dialog-close>Cancel</button>
-    <button mat-flat-button type="submit">{{ isEdit ? 'Save changes' : 'Add expense' }}</button>
+    <button mat-button type="button" mat-dialog-close>{{ 'common.cancel' | transloco }}</button>
+    <button mat-flat-button type="submit">
+      {{ (isEdit ? 'expenses.dialog.saveChanges' : 'expenses.dialog.addTitle') | transloco }}
+    </button>
   </mat-dialog-actions>
 </form>

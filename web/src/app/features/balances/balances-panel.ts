@@ -1,17 +1,18 @@
-import { CurrencyPipe } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { ExpensesApi } from '../../core/api/expenses-api';
-import { errorMessage } from '../../core/http/problem-details';
+import { errorKey } from '../../core/http/problem-details';
+import { MoneyPipe } from '../../core/i18n/money.pipe';
 import { MemberBalance } from '../../core/models/api.models';
 
 /** Who is owed, who owes, and the fewest payments that settle the group (computed by the API). */
 @Component({
   selector: 'app-balances-panel',
-  imports: [CurrencyPipe, MatIconModule, MatButtonModule, MatProgressBarModule],
+  imports: [MoneyPipe, TranslocoPipe, MatIconModule, MatButtonModule, MatProgressBarModule],
   templateUrl: './balances-panel.html',
   styleUrl: './balances-panel.scss',
 })
@@ -29,7 +30,7 @@ export class BalancesPanel {
     () => this.balances.hasValue() && this.balances.value().suggestedTransfers.length === 0,
   );
 
-  protected readonly errorMessage = errorMessage;
+  protected readonly errorKey = errorKey;
 
   protected status(balance: MemberBalance): 'owed' | 'owes' | 'settled' {
     return balance.amount > 0 ? 'owed' : balance.amount < 0 ? 'owes' : 'settled';

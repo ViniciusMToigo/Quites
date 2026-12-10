@@ -1,15 +1,17 @@
 @if (balances.isLoading() && !balances.hasValue()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Loading balances" />
+  <mat-progress-bar mode="indeterminate" [attr.aria-label]="'balances.loading' | transloco" />
 } @else if (balances.error()) {
-  <p class="error" role="alert">{{ errorMessage(balances.error()) }}</p>
-  <button mat-button type="button" (click)="balances.reload()">Try again</button>
+  <p class="error" role="alert">{{ errorKey(balances.error()) | transloco }}</p>
+  <button mat-button type="button" (click)="balances.reload()">
+    {{ 'common.tryAgain' | transloco }}
+  </button>
 } @else if (balances.hasValue()) {
   <section>
-    <h2>Suggested payments</h2>
+    <h2>{{ 'balances.suggested' | transloco }}</h2>
     @if (settled()) {
       <p class="settled-message">
         <mat-icon aria-hidden="true">check_circle</mat-icon>
-        Everyone is settled up.
+        {{ 'balances.settledUp' | transloco }}
       </p>
     } @else {
       <ul class="transfers">
@@ -18,10 +20,10 @@
             <span class="person">{{ transfer.fromName }}</span>
             <span class="arrow">
               <mat-icon aria-hidden="true">arrow_forward</mat-icon>
-              <span class="visually-hidden">pays</span>
+              <span class="visually-hidden">{{ 'balances.pays' | transloco }}</span>
             </span>
             <span class="person">{{ transfer.toName }}</span>
-            <span class="amount">{{ transfer.amount | currency: 'BRL' }}</span>
+            <span class="amount">{{ transfer.amount | money }}</span>
           </li>
         }
       </ul>
@@ -29,7 +31,7 @@
   </section>
 
   <section>
-    <h2>Balances</h2>
+    <h2>{{ 'balances.title' | transloco }}</h2>
     <ul class="balances">
       @for (balance of balances.value().balances; track balance.userId) {
         <li class="balance" [class]="status(balance)">
@@ -37,13 +39,13 @@
           <span class="amount">
             @switch (status(balance)) {
               @case ('owed') {
-                gets back {{ balance.amount | currency: 'BRL' }}
+                {{ 'balances.getsBack' | transloco: { amount: (balance.amount | money) } }}
               }
               @case ('owes') {
-                owes {{ abs(balance.amount) | currency: 'BRL' }}
+                {{ 'balances.owes' | transloco: { amount: (abs(balance.amount) | money) } }}
               }
               @default {
-                settled
+                {{ 'balances.settled' | transloco }}
               }
             }
           </span>

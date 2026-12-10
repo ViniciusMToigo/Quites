@@ -1,37 +1,44 @@
 <header class="page-header">
-  <h1>My groups</h1>
-  <p>Trips, houses, dinners: anything you split with other people.</p>
+  <h1>{{ 'groups.title' | transloco }}</h1>
+  <p>{{ 'groups.subtitle' | transloco }}</p>
 </header>
 
 <mat-card appearance="outlined" class="create-card">
   <form class="create-form" [formGroup]="form" (ngSubmit)="create()">
     <mat-form-field subscriptSizing="dynamic">
-      <mat-label>New group name</mat-label>
-      <input matInput formControlName="name" maxlength="100" placeholder="e.g. Trip to Floripa" />
+      <mat-label>{{ 'groups.newGroupLabel' | transloco }}</mat-label>
+      <input
+        matInput
+        formControlName="name"
+        maxlength="100"
+        [placeholder]="'groups.newGroupPlaceholder' | transloco"
+      />
       @if (newGroupName.touched && newGroupName.invalid) {
-        <mat-error>Give the group a name.</mat-error>
+        <mat-error>{{ 'groups.nameRequired' | transloco }}</mat-error>
       }
-      @if (createError(); as message) {
-        <mat-hint class="hint-error">{{ message }}</mat-hint>
+      @if (createError(); as key) {
+        <mat-hint class="hint-error">{{ key | transloco }}</mat-hint>
       }
     </mat-form-field>
     <button mat-flat-button type="submit" [disabled]="creating()">
       <mat-icon>add</mat-icon>
-      Create group
+      {{ 'groups.create' | transloco }}
     </button>
   </form>
 </mat-card>
 
 @if (groups.isLoading()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Loading groups" />
+  <mat-progress-bar mode="indeterminate" [attr.aria-label]="'groups.loading' | transloco" />
 } @else if (groups.error()) {
-  <p class="state-message error" role="alert">{{ errorMessage(groups.error()) }}</p>
-  <button mat-button type="button" (click)="groups.reload()">Try again</button>
+  <p class="state-message error" role="alert">{{ errorKey(groups.error()) | transloco }}</p>
+  <button mat-button type="button" (click)="groups.reload()">
+    {{ 'common.tryAgain' | transloco }}
+  </button>
 } @else if (groups.hasValue()) {
   @if (groups.value().length === 0) {
     <div class="state-message">
       <mat-icon aria-hidden="true">group_add</mat-icon>
-      <p>You're not in any group yet. Create one above to get started.</p>
+      <p>{{ 'groups.empty' | transloco }}</p>
     </div>
   } @else {
     <ul class="group-list">
@@ -41,7 +48,11 @@
             <mat-icon aria-hidden="true">group</mat-icon>
             <span class="group-name">{{ group.name }}</span>
             <span class="member-count">
-              {{ group.memberCount }} {{ group.memberCount === 1 ? 'member' : 'members' }}
+              {{
+                group.memberCount === 1
+                  ? ('common.oneMember' | transloco)
+                  : ('common.manyMembers' | transloco: { count: group.memberCount })
+              }}
             </span>
             <mat-icon aria-hidden="true">chevron_right</mat-icon>
           </a>

@@ -7,7 +7,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { errorMessage, fieldErrors } from '../../core/http/problem-details';
+import { errorKey, fieldErrors } from '../../core/http/problem-details';
+import { TranslocoPipe } from '@jsverse/transloco';
 
 /** Mirrors the API's password rule so users get feedback before submitting. The API stays the authority. */
 const STRONG_PASSWORD = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,128}$/;
@@ -22,6 +23,7 @@ const STRONG_PASSWORD = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,128}$/;
     MatInputModule,
     MatButtonModule,
     MatProgressBarModule,
+    TranslocoPipe,
   ],
   templateUrl: './register-page.html',
   styleUrl: './auth-page.scss',
@@ -31,6 +33,7 @@ export class RegisterPage {
   private readonly router = inject(Router);
 
   protected readonly submitting = signal(false);
+  /** Translation key of the error to show, so it follows language changes. */
   protected readonly error = signal<string | null>(null);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
@@ -51,12 +54,14 @@ export class RegisterPage {
     this.auth.register(this.form.getRawValue()).subscribe({
       next: () => void this.router.navigate(['/groups']),
       error: (error: unknown) => {
-        // Show server-side field errors next to their fields when we can, otherwise as one message.
-        const errors = fieldErrors(error);
-        for (const [field, messages] of Object.entries(errors)) {
-          this.form.get(field)?.setErrors({ server: messages.join(' ') });
+        // Mark the fields the API rejected when we can, otherwise show one message.
+        const fields = fieldErrors(error);
+        for (const field of fields) {
+          this.form.get(field)?.setErrors({ server: true });
         }
-        this.error.set(Object.keys(errors).length > 0 ? null : errorMessage(error));
+        this.error.set(
+          fields.length > 0 ? null : errorKey(error, { 409: 'auth.register.emailTaken' }),
+        );
         this.submitting.set(false);
       },
     });

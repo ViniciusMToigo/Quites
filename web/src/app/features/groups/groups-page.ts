@@ -8,8 +8,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { GroupsApi } from '../../core/api/groups-api';
-import { errorMessage } from '../../core/http/problem-details';
+import { errorKey } from '../../core/http/problem-details';
 
 /** Lists the user's groups and creates new ones. */
 @Component({
@@ -23,6 +24,7 @@ import { errorMessage } from '../../core/http/problem-details';
     MatFormFieldModule,
     MatInputModule,
     MatProgressBarModule,
+    TranslocoPipe,
   ],
   templateUrl: './groups-page.html',
   styleUrl: './groups-page.scss',
@@ -35,6 +37,7 @@ export class GroupsPage {
   protected readonly groups = rxResource({ stream: () => this.groupsApi.listMine() });
 
   protected readonly creating = signal(false);
+  /** Translation key of the error to show, so it follows language changes. */
   protected readonly createError = signal<string | null>(null);
   // Wrapped in a FormGroup so the <form> gets the [formGroup] directive, which is what emits (ngSubmit).
   protected readonly form = new FormGroup({
@@ -45,7 +48,7 @@ export class GroupsPage {
   });
   protected readonly newGroupName = this.form.controls.name;
 
-  protected readonly errorMessage = errorMessage;
+  protected readonly errorKey = errorKey;
 
   protected create(): void {
     if (this.newGroupName.invalid) {
@@ -59,7 +62,7 @@ export class GroupsPage {
     this.groupsApi.create(this.newGroupName.value.trim()).subscribe({
       next: (group) => void this.router.navigate(['/groups', group.id]),
       error: (error: unknown) => {
-        this.createError.set(errorMessage(error));
+        this.createError.set(errorKey(error));
         this.creating.set(false);
       },
     });

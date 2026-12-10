@@ -140,11 +140,11 @@ The app runs a copy of the Angular build. After changing the Angular code, run `
 The app in the emulator loads straight from `ng serve`, so a saved file shows up in seconds, without building or syncing. With the emulator running, in two terminals inside `web/`:
 
 ```bash
-npm start              # terminal 1: ng serve on http://localhost:4200
+npm run start:live     # terminal 1: ng serve on 127.0.0.1:4200
 npm run cap:live       # terminal 2: installs the app and points it at the dev server
 ```
 
-`cap:live` builds the native app with Gradle, installs it, and runs `adb reverse`, so `localhost:4200` inside the emulator is the dev server on your machine (an origin the APIs already allow). If it fails with `JAVA_HOME is not set`, point it at the Java that ships with Android Studio:
+`cap:live` builds the native app with Gradle, installs it, and runs `adb reverse`, so `localhost:4200` inside the emulator is the dev server on your machine (an origin the APIs already allow). `start:live` binds the dev server to IPv4 `127.0.0.1`, which is where `adb reverse` connects; plain `npm start` may listen on IPv6 only, and the app then hangs on the launch screen. If it fails with `JAVA_HOME is not set`, point it at the Java that ships with Android Studio:
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
@@ -301,7 +301,7 @@ erDiagram
 
 ```
 web/src/app/
-  core/       auth (signal-based service, JWT interceptor, route guards), typed API clients, models, ProblemDetails helpers
+  core/       auth (signal-based service, JWT interceptor, route guards), typed API clients, models, ProblemDetails helpers, i18n
   features/   auth/, groups/, expenses/, balances/: one folder per feature, lazy-loaded pages
   shared/     reusable dialogs
 ```
@@ -309,6 +309,9 @@ web/src/app/
 - Standalone components, **signals** for state and `rxResource` for loading, error and data states.
 - Angular Material, responsive from 360px phones to desktop.
 - The interceptor attaches the token **only to our own APIs**, and ends the session if the API rejects the token.
+- **Three languages** (Portuguese, English, Spanish) with [Transloco](https://jsverse.gitbook.io/transloco). The language menu in the top bar switches every text, date and amount right away, without reloading, and the choice is remembered. The first time, the app follows the device language.
+  - Texts live in `core/i18n/`: `en.ts` defines the keys, and the `Translation` type makes a missing key in `pt-BR.ts` or `es.ts` a compile error. They ship inside the bundle, so they also work offline in the mobile app.
+  - The APIs answer errors in English, so the app shows its own translated message, picked by HTTP status and screen (`errorKey` in `core/http/problem-details.ts`).
 
 ---
 
@@ -395,6 +398,7 @@ cd web && npm run test:ci         # frontend, single run
 - Custom splits (by amount or percentage) and recording settlements ("Bob paid Alice R$ 30").
 - Refresh tokens, RS256 keys and rate limiting on login.
 - Pagination on the expense list.
+- A currency per group (today every amount is in reais), and error codes in the API responses so the app no longer has to infer the message from the HTTP status.
 - Removing members and leaving groups.
 - End-to-end browser tests (Playwright) for the main user journey.
 - Containerize the APIs and the frontend for a one-command `docker compose up`.

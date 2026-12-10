@@ -6,8 +6,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatListModule } from '@angular/material/list';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { GroupsApi } from '../../core/api/groups-api';
-import { errorMessage } from '../../core/http/problem-details';
+import { errorKey } from '../../core/http/problem-details';
+import { LanguageService } from '../../core/i18n/language';
 import { Group } from '../../core/models/api.models';
 
 /** Shows the group's members and adds registered users by e-mail. */
@@ -20,24 +22,25 @@ import { Group } from '../../core/models/api.models';
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    TranslocoPipe,
   ],
   template: `
     <form class="add-form" [formGroup]="form" (ngSubmit)="add()">
       <mat-form-field subscriptSizing="dynamic">
-        <mat-label>Add a member by email</mat-label>
+        <mat-label>{{ 'members.addLabel' | transloco }}</mat-label>
         <input matInput type="email" formControlName="email" placeholder="bob@racha.dev" />
         @if (email.touched && email.invalid) {
-          <mat-error>Enter a valid email.</mat-error>
+          <mat-error>{{ 'common.invalidEmail' | transloco }}</mat-error>
         }
-        @if (error(); as message) {
-          <mat-hint class="hint-error">{{ message }}</mat-hint>
+        @if (error(); as key) {
+          <mat-hint class="hint-error">{{ key | transloco }}</mat-hint>
         } @else {
-          <mat-hint>The person needs a Racha account first.</mat-hint>
+          <mat-hint>{{ 'members.hint' | transloco }}</mat-hint>
         }
       </mat-form-field>
       <button mat-flat-button type="submit" [disabled]="adding()">
         <mat-icon>person_add</mat-icon>
-        Add
+        {{ 'members.add' | transloco }}
       </button>
     </form>
 
@@ -48,7 +51,7 @@ import { Group } from '../../core/models/api.models';
           <span matListItemTitle>
             {{ member.name }}
             @if (member.id === group().createdByUserId) {
-              <span class="badge">creator</span>
+              <span class="badge">{{ 'members.creator' | transloco }}</span>
             }
           </span>
           <span matListItemLine>{{ member.email }}</span>
@@ -91,11 +94,13 @@ import { Group } from '../../core/models/api.models';
 export class MembersPanel {
   private readonly groupsApi = inject(GroupsApi);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly language = inject(LanguageService);
 
   readonly group = input.required<Group>();
   readonly groupChange = output<Group>();
 
   protected readonly adding = signal(false);
+  /** Translation key of the error to show, so it follows language changes. */
   protected readonly error = signal<string | null>(null);
   protected readonly form = new FormGroup({
     email: new FormControl('', {
@@ -119,10 +124,15 @@ export class MembersPanel {
         this.groupChange.emit(group);
         this.email.reset();
         this.adding.set(false);
-        this.snackBar.open('Member added.', undefined, { duration: 3000 });
+        this.snackBar.open(this.language.translate('members.added'), undefined, {
+          duration: 3000,
+        });
       },
       error: (error: unknown) => {
-        this.error.set(errorMessage(error));
+        // 404: no account uses this email. 400: the domain rejected it (already a member).
+        this.error.set(
+          errorKey(error, { 404: 'members.userNotFound', 400: 'members.alreadyMember' }),
+        );
         this.adding.set(false);
       },
     });
