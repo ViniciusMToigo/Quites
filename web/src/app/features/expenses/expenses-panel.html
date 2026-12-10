@@ -30,9 +30,20 @@
         {{ 'expenses.balance.settled' | transloco }}
       }
     </div>
-    <button mat-flat-button type="button" (click)="add()">
+    <!-- Wide screens get the labelled button; phones a round "+" on the same line. -->
+    <button mat-flat-button class="add-wide" type="button" (click)="add()">
       <mat-icon>add</mat-icon>
       {{ 'expenses.add' | transloco }}
+    </button>
+    <button
+      mat-mini-fab
+      class="add-compact"
+      type="button"
+      (click)="add()"
+      [matTooltip]="'expenses.add' | transloco"
+      [attr.aria-label]="'expenses.add' | transloco"
+    >
+      <mat-icon>add</mat-icon>
     </button>
   </div>
 }

@@ -222,7 +222,7 @@ export const es: Translation = {
       title: 'Registrar pago',
       from: 'Quién pagó',
       to: 'Quién recibió',
-      samePerson: 'Elige dos personas distintas.',
+      upTo: 'Hasta {{ amount }}',
       save: 'Registrar',
     },
   },

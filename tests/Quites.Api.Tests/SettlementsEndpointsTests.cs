@@ -61,4 +61,31 @@ public class SettlementsEndpointsTests(QuitesApiFactory factory)
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
+
+    [Fact]
+    public async Task RecordPayment_FromSomeoneWhoOwesNothing_Returns409()
+    {
+        var alice = await factory.CreateUserAsync("Alice");
+        var bob = await factory.CreateUserAsync("Bob");
+        var group = await alice.CreateGroupAsync("House", bob);
+
+        var response = await alice.Client.PostAsJsonAsync(
+            $"/api/groups/{group.Id}/settlements", new SettlementRequest(bob.User.Id, alice.User.Id, 10m, ApiTestHelpers.Today));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task RecordPayment_MoreThanWhatIsOwed_Returns409()
+    {
+        var alice = await factory.CreateUserAsync("Alice");
+        var bob = await factory.CreateUserAsync("Bob");
+        var group = await alice.CreateGroupAsync("House", bob);
+        await alice.CreateExpenseAsync(group.Id, "Groceries", 100m, alice.User.Id); // Bob owes 50
+
+        var response = await bob.Client.PostAsJsonAsync(
+            $"/api/groups/{group.Id}/settlements", new SettlementRequest(bob.User.Id, alice.User.Id, 60m, ApiTestHelpers.Today));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
 }

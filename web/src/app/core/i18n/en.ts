@@ -224,7 +224,7 @@ export const en = {
       title: 'Record payment',
       from: 'Who paid',
       to: 'Who received',
-      samePerson: 'Pick two different people.',
+      upTo: 'Up to {{ amount }}',
       save: 'Record',
     },
   },

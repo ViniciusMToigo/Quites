@@ -221,7 +221,7 @@ export const ptBR: Translation = {
       title: 'Registrar pagamento',
       from: 'Quem pagou',
       to: 'Quem recebeu',
-      samePerson: 'Escolha duas pessoas diferentes.',
+      upTo: 'Até {{ amount }}',
       save: 'Registrar',
     },
   },

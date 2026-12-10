@@ -2,7 +2,10 @@ namespace Quites.Application.Settlements;
 
 public interface ISettlementService
 {
-    /// <summary>Records a payment between two members of the group. Any member can do this.</summary>
+    /// <summary>
+    /// Records a payment between two members of the group. Any member can do this. The payer must owe
+    /// money, the receiver must be owed money, and the amount can't be more than either (409 otherwise).
+    /// </summary>
     Task<SettlementDto> CreateAsync(Guid currentUserId, Guid groupId, SettlementRequest request, CancellationToken cancellationToken);
 
     /// <summary>Lists the group's payments, newest first. Members only.</summary>

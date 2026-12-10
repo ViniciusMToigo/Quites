@@ -9,7 +9,8 @@
   <section>
     <div class="section-header">
       <h2>{{ 'balances.suggested' | transloco }}</h2>
-      @if (group().currency) {
+      <!-- Payments only pay off debts, so there is nothing to record once everyone is settled. -->
+      @if (group().currency && !settled()) {
         <button mat-stroked-button type="button" class="record" (click)="recordPayment()">
           <mat-icon>payments</mat-icon>
           {{ 'balances.recordPayment' | transloco }}

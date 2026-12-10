@@ -8,11 +8,35 @@
 
 .toolbar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 16px;
+}
+
+.add-wide {
+  flex-shrink: 0;
+}
+
+// Same green as the other buttons (the theme's default FAB color is a light lime).
+.add-compact {
+  --mat-fab-small-container-color: var(--mat-sys-primary);
+  --mat-fab-small-foreground-color: var(--mat-sys-on-primary);
+  --mat-fab-small-state-layer-color: var(--mat-sys-on-primary);
+  --mat-fab-small-ripple-color: color-mix(in srgb, var(--mat-sys-on-primary) 12%, transparent);
+
+  display: none;
+  flex-shrink: 0;
+}
+
+@media (max-width: 599px) {
+  .add-wide {
+    display: none;
+  }
+
+  .add-compact {
+    display: inline-flex;
+  }
 }
 
 // What the current user gets back (green) or owes (red) in the whole group.

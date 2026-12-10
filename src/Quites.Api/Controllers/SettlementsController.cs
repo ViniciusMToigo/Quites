@@ -18,9 +18,13 @@ public sealed class SettlementsController(ISettlementService settlements) : ApiC
     public async Task<ActionResult<IReadOnlyList<SettlementDto>>> List(Guid groupId, CancellationToken cancellationToken) =>
         Ok(await settlements.ListAsync(CurrentUserId, groupId, cancellationToken));
 
-    /// <summary>Records that one member paid another. The balances update right away.</summary>
+    /// <summary>
+    /// Records that one member paid another. The balances update right away. The payer must owe money,
+    /// the receiver must be owed money, and the amount can't be more than either (409 otherwise).
+    /// </summary>
     [HttpPost("groups/{groupId:guid}/settlements")]
     [ProducesResponseType<SettlementDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<SettlementDto>> Create(Guid groupId, SettlementRequest request, CancellationToken cancellationToken)

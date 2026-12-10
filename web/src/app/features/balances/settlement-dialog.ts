@@ -1,12 +1,7 @@
-import { formatNumber } from '@angular/common';
+import { formatCurrency } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
-import {
-  AbstractControl,
-  FormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -15,12 +10,13 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { currencyDigits, currencySymbol } from '../../core/i18n/currencies';
 import { LanguageService } from '../../core/i18n/language';
-import { SettlementRequest, User } from '../../core/models/api.models';
+import { MemberBalance, SettlementRequest } from '../../core/models/api.models';
 import { maxDecimals } from '../../shared/money-validators';
 import { todayIso } from '../expenses/expense-dialog';
 
 export interface SettlementDialogData {
-  members: User[];
+  /** Current balances: only who owes can pay, only who is owed can receive. */
+  balances: MemberBalance[];
   /** The group's currency (ISO code). */
   currency: string;
   /** Pre-filled from a suggested payment; the user can still change everything. */
@@ -29,10 +25,10 @@ export interface SettlementDialogData {
   amount?: number;
 }
 
-/** Same limit as the API. */
-const MAX_AMOUNT = 1_000_000;
-
-/** Records "who paid whom". Closes with the SettlementRequest to send, or nothing if cancelled. */
+/**
+ * Records "who paid whom". Only someone who owes can pay, only someone who is owed can receive, and the
+ * amount can't be more than what is still owed. Closes with the SettlementRequest, or nothing if cancelled.
+ */
 @Component({
   selector: 'app-settlement-dialog',
   imports: [
@@ -52,8 +48,11 @@ const MAX_AMOUNT = 1_000_000;
           <mat-form-field>
             <mat-label>{{ 'balances.dialog.from' | transloco }}</mat-label>
             <mat-select formControlName="fromUserId">
-              @for (member of data.members; track member.id) {
-                <mat-option [value]="member.id">{{ member.name }}</mat-option>
+              @for (person of payers; track person.userId) {
+                <mat-option [value]="person.userId">
+                  {{ person.name }} ·
+                  {{ 'balances.owes' | transloco: { amount: money(-person.amount) } }}
+                </mat-option>
               }
             </mat-select>
           </mat-form-field>
@@ -61,13 +60,13 @@ const MAX_AMOUNT = 1_000_000;
           <mat-form-field>
             <mat-label>{{ 'balances.dialog.to' | transloco }}</mat-label>
             <mat-select formControlName="toUserId">
-              @for (member of data.members; track member.id) {
-                <mat-option [value]="member.id">{{ member.name }}</mat-option>
+              @for (person of receivers; track person.userId) {
+                <mat-option [value]="person.userId">
+                  {{ person.name }} ·
+                  {{ 'balances.getsBack' | transloco: { amount: money(person.amount) } }}
+                </mat-option>
               }
             </mat-select>
-            @if (form.hasError('samePerson')) {
-              <mat-hint class="hint-error">{{ 'balances.dialog.samePerson' | transloco }}</mat-hint>
-            }
           </mat-form-field>
 
           <div class="row">
@@ -84,14 +83,15 @@ const MAX_AMOUNT = 1_000_000;
                 formControlName="amount"
                 cdkFocusInitial
               />
+              @if (maxAmount(); as max) {
+                <mat-hint>{{
+                  'balances.dialog.upTo' | transloco: { amount: money(max) }
+                }}</mat-hint>
+              }
               @if (form.controls.amount.hasError('required')) {
                 <mat-error>{{ 'expenses.dialog.amountRequired' | transloco }}</mat-error>
               } @else if (form.controls.amount.hasError('min')) {
                 <mat-error>{{ 'expenses.dialog.amountMin' | transloco }}</mat-error>
-              } @else if (form.controls.amount.hasError('max')) {
-                <mat-error>
-                  {{ 'expenses.dialog.amountMax' | transloco: { max: maxAmountText() } }}
-                </mat-error>
               } @else if (form.controls.amount.hasError('decimals')) {
                 <mat-error>
                   {{
@@ -137,9 +137,6 @@ const MAX_AMOUNT = 1_000_000;
       flex: 1;
       min-width: 150px;
     }
-    .hint-error {
-      color: var(--mat-sys-error);
-    }
   `,
 })
 export class SettlementDialog {
@@ -152,27 +149,52 @@ export class SettlementDialog {
   );
   protected readonly digits = currencyDigits(this.data.currency);
   protected readonly step = this.digits === 0 ? '1' : '0.01';
-  protected readonly maxAmountText = computed(() =>
-    formatNumber(MAX_AMOUNT, this.language.locale()),
-  );
+  protected readonly payers = this.data.balances.filter((b) => b.amount < 0);
+  protected readonly receivers = this.data.balances.filter((b) => b.amount > 0);
 
-  protected readonly form = inject(FormBuilder).group(
-    {
-      fromUserId: [this.data.fromUserId, Validators.required],
-      toUserId: [this.data.toUserId, Validators.required],
-      amount: [
-        this.data.amount ?? (null as number | null),
-        [
-          Validators.required,
-          Validators.min(this.digits === 0 ? 1 : 0.01),
-          Validators.max(MAX_AMOUNT),
-          maxDecimals(this.digits),
-        ],
-      ],
-      date: [todayIso(), Validators.required],
-    },
-    { validators: differentPeople },
-  );
+  protected readonly form = inject(FormBuilder).group({
+    fromUserId: [pick(this.payers, this.data.fromUserId), Validators.required],
+    toUserId: [pick(this.receivers, this.data.toUserId), Validators.required],
+    amount: [
+      this.data.amount ?? (null as number | null),
+      [Validators.required, Validators.min(this.digits === 0 ? 1 : 0.01), maxDecimals(this.digits)],
+    ],
+    date: [todayIso(), Validators.required],
+  });
+
+  private readonly people = toSignal(this.form.valueChanges, { initialValue: this.form.value });
+
+  /** What is still owed between the two: the most the payment can be. */
+  protected readonly maxAmount = computed(() => {
+    const { fromUserId, toUserId } = this.people();
+    const owes = -(this.payers.find((b) => b.userId === fromUserId)?.amount ?? 0);
+    const owed = this.receivers.find((b) => b.userId === toUserId)?.amount ?? 0;
+    return owes > 0 && owed > 0 ? Math.min(owes, owed) : null;
+  });
+
+  constructor() {
+    // Typing more than is owed, or picking people who owe less, brings the amount down to the limit.
+    this.form.valueChanges.subscribe(() => this.capAmount());
+  }
+
+  /** An amount over what is still owed becomes the most it can be. */
+  private capAmount(): void {
+    const max = this.maxAmount();
+    const amount = this.form.controls.amount.value;
+    if (max !== null && amount !== null && Number(amount) > max) {
+      this.form.controls.amount.setValue(max);
+    }
+  }
+
+  protected money(amount: number): string {
+    const locale = this.language.locale();
+    return formatCurrency(
+      amount,
+      locale,
+      currencySymbol(this.data.currency, locale),
+      this.data.currency,
+    );
+  }
 
   protected save(): void {
     if (this.form.invalid) {
@@ -190,7 +212,7 @@ export class SettlementDialog {
   }
 }
 
-function differentPeople(group: AbstractControl): ValidationErrors | null {
-  const { fromUserId, toUserId } = group.value as { fromUserId: string; toUserId: string };
-  return fromUserId && fromUserId === toUserId ? { samePerson: true } : null;
+/** The pre-filled person if they can take part, otherwise the first one who can. */
+function pick(people: MemberBalance[], preferred: string): string | null {
+  return people.some((p) => p.userId === preferred) ? preferred : (people[0]?.userId ?? null);
 }

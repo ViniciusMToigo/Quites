@@ -62,7 +62,7 @@ describe('BalancesPanel', () => {
     expect(balances).toEqual(['Alice gets back R$30.00', 'Bob owes R$30.00']);
   });
 
-  it('says everyone is settled when there is nothing to pay', async () => {
+  it('says everyone is settled when there is nothing to pay, with no payment to record', async () => {
     const { element } = await renderWith({
       groupId: TRIP.id,
       balances: [{ userId: ALICE.id, name: 'Alice', amount: 0 }],
@@ -71,6 +71,7 @@ describe('BalancesPanel', () => {
 
     expect(element.textContent).toContain('Everyone is settled up.');
     expect(element.querySelector('.balance')!.textContent).toContain('settled');
+    expect(element.querySelector('.record')).toBeNull();
   });
 
   it('records a suggested payment pre-filled, then refreshes the balances', async () => {

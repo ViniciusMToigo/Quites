@@ -94,12 +94,20 @@ export class BalancesPanel {
     });
   }
 
-  /** Any other payment (a partial one, or between other members). Defaults to "I paid someone". */
+  /**
+   * Any other payment (a partial one, or between other members). Starts from a suggested payment,
+   * preferably one the current user makes or receives.
+   */
   protected recordPayment(): void {
-    const members = this.group().members;
-    const me = this.auth.currentUser()?.id ?? members[0].id;
-    const someoneElse = members.find((member) => member.id !== me)?.id ?? me;
-    this.record({ fromUserId: me, toUserId: someoneElse });
+    const me = this.auth.currentUser()?.id;
+    const transfers = this.balances.hasValue() ? this.balances.value().suggestedTransfers : [];
+    const suggestion =
+      transfers.find((t) => t.fromUserId === me) ??
+      transfers.find((t) => t.toUserId === me) ??
+      transfers[0];
+    if (suggestion) {
+      this.record({ fromUserId: suggestion.fromUserId, toUserId: suggestion.toUserId });
+    }
   }
 
   protected remove(settlement: Settlement): void {
@@ -124,7 +132,7 @@ export class BalancesPanel {
   private record(prefill: Pick<SettlementDialogData, 'fromUserId' | 'toUserId' | 'amount'>): void {
     const data: SettlementDialogData = {
       ...prefill,
-      members: this.group().members,
+      balances: this.balances.hasValue() ? this.balances.value().balances : [],
       currency: this.group().currency!,
     };
 

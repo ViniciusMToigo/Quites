@@ -5,6 +5,7 @@ using Quites.Application.Abstractions.Persistence;
 using Quites.Application.Common.Exceptions;
 using Quites.Application.Settlements;
 using Quites.Domain.Common;
+using Quites.Domain.Expenses;
 using Quites.Domain.Groups;
 using Quites.Domain.Settlements;
 using static Quites.Application.Tests.TestData;
@@ -15,6 +16,7 @@ public class SettlementServiceTests
 {
     private readonly ISettlementRepository _settlements = Substitute.For<ISettlementRepository>();
     private readonly IGroupRepository _groups = Substitute.For<IGroupRepository>();
+    private readonly IExpenseRepository _expenses = Substitute.For<IExpenseRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly SettlementService _sut;
     private readonly Group _group;
@@ -23,7 +25,10 @@ public class SettlementServiceTests
     {
         _group = GroupOf(Alice, Bob, Carol);
         _groups.GetByIdAsync(_group.Id, Ct).Returns(_group);
-        _sut = new SettlementService(_settlements, _groups, _unitOfWork, new SettlementRequestValidator());
+        // Alice paid 90 for the three of them: Bob and Carol owe her 30 each.
+        _expenses.GetByGroupAsync(_group.Id, Ct).Returns(new[] { Expense.Create(_group, "Dinner", 90m, Today, Alice.Id) });
+        _settlements.GetByGroupAsync(_group.Id, Ct).Returns(Array.Empty<Settlement>());
+        _sut = new SettlementService(_settlements, _groups, _expenses, _unitOfWork, new SettlementRequestValidator());
     }
 
     private Settlement StoredSettlement()
@@ -99,5 +104,36 @@ public class SettlementServiceTests
 
         await act.Should().ThrowAsync<NotFoundException>();
         _settlements.DidNotReceive().Remove(Arg.Any<Settlement>());
+    }
+
+    [Theory]
+    [InlineData("Alice", "Bob", "*payer doesn't owe*")]
+    [InlineData("Bob", "Carol", "*receiver isn't owed*")]
+    public async Task CreateAsync_NotPayingOffADebt_ThrowsConflictAndSavesNothing(string from, string to, string message)
+    {
+        var people = new Dictionary<string, Guid> { ["Alice"] = Alice.Id, ["Bob"] = Bob.Id, ["Carol"] = Carol.Id };
+
+        var act = () => _sut.CreateAsync(Alice.Id, _group.Id, new SettlementRequest(people[from], people[to], 10m, Today), Ct);
+
+        await act.Should().ThrowAsync<ConflictException>().WithMessage(message);
+        _settlements.DidNotReceive().Add(Arg.Any<Settlement>());
+    }
+
+    [Fact]
+    public async Task CreateAsync_MoreThanWhatIsOwed_ThrowsConflict()
+    {
+        var act = () => _sut.CreateAsync(Bob.Id, _group.Id, new SettlementRequest(Bob.Id, Alice.Id, 30.01m, Today), Ct);
+
+        await act.Should().ThrowAsync<ConflictException>().WithMessage("*at most 30*");
+    }
+
+    [Fact]
+    public async Task CreateAsync_AfterEarlierPayments_OnlyAllowsWhatIsLeft()
+    {
+        _settlements.GetByGroupAsync(_group.Id, Ct).Returns(new[] { Settlement.Create(_group, Bob.Id, Alice.Id, 20m, Today) });
+
+        var act = () => _sut.CreateAsync(Bob.Id, _group.Id, new SettlementRequest(Bob.Id, Alice.Id, 15m, Today), Ct);
+
+        await act.Should().ThrowAsync<ConflictException>().WithMessage("*at most 10*");
     }
 }

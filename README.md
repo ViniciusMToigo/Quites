@@ -48,7 +48,7 @@ It was built as a technical exercise: a .NET 8 backend following **Clean Archite
 4. I choose who takes part in each expense and how it is split: equally, by amounts, by percentage or by shares (a couple 2, a single person 1). Leftover cents (or whole units, in a currency without cents such as the yen) are distributed deterministically, so the shares always add up to the exact amount.
 5. Anyone can leave a group, and its manager can remove members, but only with a zero balance (debts are paid first). The manager can hand the group over to another member; if the manager leaves, the member who joined first takes over.
 6. I can see each member's balance and a short list of suggested payments that settles the group.
-7. When someone pays someone back (all of it or part), I can record the payment and the balances update. A payment recorded by mistake can be deleted.
+7. When someone pays someone back (all of it or part), I can record the payment and the balances update. Only someone who owes can pay, only someone who is owed can receive, and never more than what is still owed. A payment recorded by mistake can be deleted.
 
 ---
 
@@ -406,7 +406,7 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 | DELETE | `/api/expenses/{expenseId}` | 204 | |
 | GET | `/api/groups/{groupId}/balances` | 200 | balances (expenses and recorded payments) and suggested transfers |
 | GET | `/api/groups/{groupId}/settlements` | 200 | payments between members, newest first |
-| POST | `/api/groups/{groupId}/settlements` | 201 + `Location` | `{ fromUserId, toUserId, amount, date }`: both must be members |
+| POST | `/api/groups/{groupId}/settlements` | 201 + `Location` | `{ fromUserId, toUserId, amount, date }`: both must be members; the payer must owe money, the receiver must be owed, and the amount can't be more than either (409) |
 | GET | `/api/settlements/{settlementId}` | 200 | |
 | DELETE | `/api/settlements/{settlementId}` | 204 | any member, to undo a mistake |
 
@@ -417,19 +417,19 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 ## Tests
 
 ```bash
-dotnet test                       # backend: 325 tests (Docker must be running)
-cd web && npm test                # frontend: 84 tests (watch mode)
+dotnet test                       # backend: 331 tests (Docker must be running)
+cd web && npm test                # frontend: 89 tests (watch mode)
 cd web && npm run test:ci         # frontend, single run
 ```
 
 | Project | Kind | What it covers |
 |---|---|---|
 | `Quites.Domain.Tests` (127) | unit | splitting to the cent (equal, amounts, percentages, shares), balances, debt simplification, entity invariants |
-| `Quites.Application.Tests` (117) | unit, NSubstitute fakes | use cases, authorization rules (who manages, leaving with a zero balance), validators |
+| `Quites.Application.Tests` (121) | unit, NSubstitute fakes | use cases, authorization rules (who manages, leaving with a zero balance), validators |
 | `Quites.Infrastructure.Tests` (36) | integration, **real PostgreSQL via Testcontainers** | mappings, repositories, cascades, unique e-mail, demo copies (create, delete, clean up); PBKDF2 and JWT unit tests |
 | `Quites.Auth.Api.Tests` (13) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | status codes, ProblemDetails, tokens, login rate limit |
-| `Quites.Api.Tests` (32) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, production startup |
-| `web` (84) | unit, Vitest | auth service, session storage, interceptor, guards, API clients, i18n, split preview, pages and dialogs |
+| `Quites.Api.Tests` (34) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, production startup |
+| `web` (89) | unit, Vitest | auth service, session storage, interceptor, guards, API clients, i18n, split preview, pages and dialogs |
 
 **TDD.** Every backend layer was written test-first. The git history shows each step as a `test:` commit (failing tests and stubs) followed by a `feat:` commit (implementation).
 
