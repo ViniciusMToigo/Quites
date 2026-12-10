@@ -23,4 +23,5 @@ export const TRIP: Group = {
   name: 'Trip to Floripa',
   createdByUserId: ALICE.id,
   members: [ALICE, BOB],
+  currency: 'BRL',
 };

@@ -111,4 +111,37 @@ public class GroupTests
 
         act.Should().Throw<DomainException>();
     }
+
+    [Fact]
+    public void Create_UsesBrazilianRealsByDefault()
+    {
+        Group.Create("House", Alice).Currency.Should().Be("BRL");
+    }
+
+    [Fact]
+    public void Create_WithCurrency_NormalizesTheCode()
+    {
+        Group.Create("Trip to Buenos Aires", Alice, " ars ").Currency.Should().Be("ARS");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("XYZ")]
+    [InlineData("real")]
+    public void Create_WithUnsupportedCurrency_Throws(string currency)
+    {
+        var act = () => Group.Create("House", Alice, currency);
+
+        act.Should().Throw<DomainException>().WithMessage("*currency*not supported*");
+    }
+
+    [Fact]
+    public void ChangeCurrency_SetsTheNewCurrency()
+    {
+        var group = Group.Create("House", Alice);
+
+        group.ChangeCurrency("usd");
+
+        group.Currency.Should().Be("USD");
+    }
 }

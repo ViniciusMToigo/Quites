@@ -16,15 +16,19 @@ public sealed class Group : Entity
 
     public Guid CreatedByUserId { get; private set; }
 
+    /// <summary>ISO 4217 code of the currency all the group's expenses are in.</summary>
+    public string Currency { get; private set; } = Currencies.Default;
+
     public IReadOnlyCollection<GroupMember> Members => _members.AsReadOnly();
 
     /// <summary>Creates a group. The creator automatically becomes its first member.</summary>
-    public static Group Create(string name, Guid createdByUserId)
+    public static Group Create(string name, Guid createdByUserId, string currency = Currencies.Default)
     {
         var group = new Group
         {
             Name = Guard.RequiredText(name, MaxNameLength, "group name"),
             CreatedByUserId = Guard.RequiredId(createdByUserId, "group creator"),
+            Currency = Currencies.Required(currency),
         };
 
         group.AddMember(createdByUserId);
@@ -33,6 +37,13 @@ public sealed class Group : Entity
 
     public void Rename(string name) =>
         Name = Guard.RequiredText(name, MaxNameLength, "group name");
+
+    /// <summary>
+    /// Changes the currency. Callers must make sure the group has no expenses yet, or their amounts
+    /// would silently change meaning (R$ 100 becoming US$ 100).
+    /// </summary>
+    public void ChangeCurrency(string currency) =>
+        Currency = Currencies.Required(currency);
 
     public void AddMember(Guid userId)
     {

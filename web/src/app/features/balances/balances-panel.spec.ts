@@ -22,6 +22,7 @@ describe('BalancesPanel', () => {
 
     const fixture = TestBed.createComponent(BalancesPanel);
     fixture.componentRef.setInput('groupId', 'trip-id');
+    fixture.componentRef.setInput('currency', 'BRL');
     TestBed.tick(); // lets the resource start its request
 
     httpTesting.expectOne(`${TEST_CONFIG.apiUrl}/groups/trip-id/balances`).flush(balances);

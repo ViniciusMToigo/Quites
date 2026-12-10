@@ -32,8 +32,11 @@ internal static class Guard
         return value;
     }
 
-    /// <summary>Money amounts must be positive, have at most two decimal places and stay within a sane limit.</summary>
-    public static decimal ValidAmount(decimal amount)
+    /// <summary>
+    /// Money amounts must be positive, fit the currency's decimal places (2 for most, 0 for currencies
+    /// without cents) and stay within a sane limit.
+    /// </summary>
+    public static decimal ValidAmount(decimal amount, int decimalPlaces = 2)
     {
         if (amount <= 0m)
         {
@@ -45,9 +48,11 @@ internal static class Guard
             throw new DomainException($"The amount cannot exceed {MaxAmount}.");
         }
 
-        if (decimal.Round(amount, 2) != amount)
+        if (decimal.Round(amount, decimalPlaces) != amount)
         {
-            throw new DomainException("The amount cannot have more than two decimal places.");
+            throw new DomainException(decimalPlaces == 0
+                ? "The amount must be a whole number in this currency."
+                : $"The amount cannot have more than {decimalPlaces} decimal places.");
         }
 
         return amount;

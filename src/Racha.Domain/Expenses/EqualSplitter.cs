@@ -4,17 +4,18 @@ namespace Racha.Domain.Expenses;
 
 public sealed record Share(Guid UserId, decimal Amount);
 
-/// <summary>Splits an amount equally, distributing leftover cents deterministically.</summary>
+/// <summary>Splits an amount equally, distributing leftover cents (or units) deterministically.</summary>
 public static class EqualSplitter
 {
     /// <summary>
     /// Splits <paramref name="amount"/> among the participants. Shares always add up to the exact amount;
-    /// leftover cents go one each to the participants with the lowest ids.
+    /// leftover cents go one each to the participants with the lowest ids. For a currency without cents
+    /// (<paramref name="decimalPlaces"/> = 0) the shares are whole numbers and leftover units go the same way.
     /// </summary>
-    public static IReadOnlyList<Share> Split(decimal amount, IEnumerable<Guid> participantIds)
+    public static IReadOnlyList<Share> Split(decimal amount, IEnumerable<Guid> participantIds, int decimalPlaces = 2)
     {
         ArgumentNullException.ThrowIfNull(participantIds);
-        Guard.ValidAmount(amount);
+        Guard.ValidAmount(amount, decimalPlaces);
 
         var participants = participantIds.Order().ToList();
         if (participants.Count == 0)
@@ -27,14 +28,15 @@ public static class EqualSplitter
             throw new DomainException("Each participant can only appear once in a split.");
         }
 
-        // Work in whole cents to avoid any rounding drift.
-        var totalCents = (long)(amount * 100m);
-        var baseCents = totalCents / participants.Count;
-        var leftoverCents = totalCents % participants.Count;
+        // Work in the smallest unit (cents, or whole units) to avoid any rounding drift.
+        var unitsPerWhole = decimalPlaces == 0 ? 1m : 100m;
+        var totalUnits = (long)(amount * unitsPerWhole);
+        var baseUnits = totalUnits / participants.Count;
+        var leftoverUnits = totalUnits % participants.Count;
 
         return participants
             .Select((userId, index) =>
-                new Share(userId, (baseCents + (index < leftoverCents ? 1 : 0)) / 100m))
+                new Share(userId, (baseUnits + (index < leftoverUnits ? 1 : 0)) / unitsPerWhole))
             .ToList();
     }
 }

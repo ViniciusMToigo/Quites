@@ -29,13 +29,15 @@ describe('LanguageService', () => {
     const money = TestBed.runInInjectionContext(() => new MoneyPipe());
 
     expect(language.translate('app.logout')).toBe('Log out');
-    expect(money.transform(1234.5)).toBe('R$1,234.50');
+    expect(money.transform(1234.5, 'BRL')).toBe('R$1,234.50');
 
     language.use('pt-BR');
 
     expect(transloco.getActiveLang()).toBe('pt-BR');
     expect(language.translate('app.logout')).toBe('Sair');
-    expect(money.transform(1234.5)).toBe('R$ 1.234,50');
+    expect(money.transform(1234.5, 'BRL')).toBe('R$\u00a01.234,50');
+    expect(money.transform(1234.5, 'USD')).toBe('US$\u00a01.234,50');
+    expect(money.transform(1234.5, 'JPY')).toBe('JP¥\u00a01.235');
     expect(document.documentElement.lang).toBe('pt-BR');
     expect(localStorage.getItem('racha.language')).toBe('pt-BR');
   });

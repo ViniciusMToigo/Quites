@@ -20,6 +20,14 @@
         <mat-hint class="hint-error">{{ key | transloco }}</mat-hint>
       }
     </mat-form-field>
+    <mat-form-field subscriptSizing="dynamic" class="currency-field">
+      <mat-label>{{ 'groups.currencyLabel' | transloco }}</mat-label>
+      <mat-select formControlName="currency">
+        @for (option of currencyOptions(); track option.code) {
+          <mat-option [value]="option.code">{{ option.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
     <button mat-flat-button type="submit" [disabled]="creating()">
       <mat-icon>add</mat-icon>
       {{ 'groups.create' | transloco }}
@@ -53,6 +61,7 @@
                   ? ('common.oneMember' | transloco)
                   : ('common.manyMembers' | transloco: { count: group.memberCount })
               }}
+              · {{ group.currency }}
             </span>
             <mat-icon aria-hidden="true">chevron_right</mat-icon>
           </a>

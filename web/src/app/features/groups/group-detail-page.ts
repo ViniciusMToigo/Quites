@@ -18,6 +18,7 @@ import { LanguageService } from '../../core/i18n/language';
 import { Group } from '../../core/models/api.models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
 import { PromptDialog, PromptDialogData } from '../../shared/prompt-dialog';
+import { CurrencyDialog, CurrencyDialogData } from './currency-dialog';
 import { BalancesPanel } from '../balances/balances-panel';
 import { ExpensesPanel } from '../expenses/expenses-panel';
 import { MembersPanel } from './members-panel';
@@ -85,7 +86,7 @@ export class GroupDetailPage {
       .afterClosed()
       .pipe(
         filter((name): name is string => !!name && name !== group.name),
-        switchMap((name) => this.groupsApi.rename(group.id, name)),
+        switchMap((name) => this.groupsApi.update(group.id, { name, currency: group.currency })),
       )
       .subscribe({
         next: (updated) => {
@@ -93,6 +94,29 @@ export class GroupDetailPage {
           this.notify('group.renamed');
         },
         error: (error: unknown) => this.showError(error),
+      });
+  }
+
+  protected changeCurrency(group: Group): void {
+    this.dialog
+      .open<CurrencyDialog, CurrencyDialogData, string>(CurrencyDialog, {
+        data: { currency: group.currency },
+      })
+      .afterClosed()
+      .pipe(
+        filter((currency): currency is string => !!currency && currency !== group.currency),
+        switchMap((currency) => this.groupsApi.update(group.id, { name: group.name, currency })),
+      )
+      .subscribe({
+        next: (updated) => {
+          this.group.set(updated);
+          this.notify('group.currencyChanged');
+        },
+        error: (error: unknown) =>
+          this.snackBar.open(
+            this.language.translate(errorKey(error, { 409: 'group.currencyLocked' })),
+            this.language.translate('common.dismiss'),
+          ),
       });
   }
 

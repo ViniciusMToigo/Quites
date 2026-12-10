@@ -27,6 +27,8 @@ export interface GroupSummary {
   id: string;
   name: string;
   memberCount: number;
+  /** ISO 4217 code, e.g. "BRL". Every expense of the group is in this currency. */
+  currency: string;
 }
 
 export interface Group {
@@ -34,6 +36,8 @@ export interface Group {
   name: string;
   createdByUserId: string;
   members: User[];
+  /** ISO 4217 code, e.g. "BRL". Can only change while the group has no expenses. */
+  currency: string;
 }
 
 export interface ExpenseShare {

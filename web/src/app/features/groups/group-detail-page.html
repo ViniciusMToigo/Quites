@@ -24,6 +24,7 @@
             ? ('common.oneMember' | transloco)
             : ('common.manyMembers' | transloco: { count: current.members.length })
         }}
+        · {{ current.currency }}
       </p>
     </div>
 
@@ -40,6 +41,10 @@
         <button mat-menu-item type="button" (click)="rename(current)">
           <mat-icon>edit</mat-icon>
           <span>{{ 'group.rename' | transloco }}</span>
+        </button>
+        <button mat-menu-item type="button" (click)="changeCurrency(current)">
+          <mat-icon>currency_exchange</mat-icon>
+          <span>{{ 'group.changeCurrency' | transloco }}</span>
         </button>
         <button mat-menu-item type="button" (click)="delete(current)">
           <mat-icon>delete</mat-icon>
@@ -58,7 +63,7 @@
     <!-- Lazy tab content is recreated on every visit, so balances are always fresh. -->
     <mat-tab [label]="'group.tabs.balances' | transloco">
       <ng-template matTabContent>
-        <app-balances-panel [groupId]="current.id" />
+        <app-balances-panel [groupId]="current.id" [currency]="current.currency" />
       </ng-template>
     </mat-tab>
     <mat-tab [label]="'group.tabs.members' | transloco">

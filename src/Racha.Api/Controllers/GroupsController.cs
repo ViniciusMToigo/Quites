@@ -31,12 +31,16 @@ public sealed class GroupsController(IGroupService groups) : ApiControllerBase
     public async Task<ActionResult<GroupDto>> Get(Guid groupId, CancellationToken cancellationToken) =>
         Ok(await groups.GetAsync(CurrentUserId, groupId, cancellationToken));
 
-    /// <summary>Renames a group. Only its creator can do this.</summary>
+    /// <summary>
+    /// Renames a group or changes its currency. Only its creator can do this, and the currency only
+    /// while the group has no expenses (409 otherwise).
+    /// </summary>
     [HttpPut("{groupId:guid}")]
     [ProducesResponseType<GroupDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<GroupDto>> Update(Guid groupId, UpdateGroupRequest request, CancellationToken cancellationToken) =>
         Ok(await groups.UpdateAsync(CurrentUserId, groupId, request, cancellationToken));
 

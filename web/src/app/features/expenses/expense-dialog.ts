@@ -1,4 +1,4 @@
-import { formatNumber, getCurrencySymbol } from '@angular/common';
+import { formatNumber } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import {
   AbstractControl,
@@ -14,7 +14,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LanguageService } from '../../core/i18n/language';
-import { CURRENCY } from '../../core/i18n/money.pipe';
+import { currencyDigits, currencySymbol } from '../../core/i18n/currencies';
 import { Expense, ExpenseRequest, User } from '../../core/models/api.models';
 
 /** Same limit as the API. */
@@ -22,6 +22,8 @@ const MAX_AMOUNT = 1_000_000;
 
 export interface ExpenseDialogData {
   members: User[];
+  /** The group's currency (ISO code): sets the symbol and how many decimals are allowed. */
+  currency: string;
   /** Present when editing, absent when adding. */
   expense?: Expense;
   defaultPayerId: string;
@@ -65,8 +67,11 @@ export class ExpenseDialog {
 
   private readonly language = inject(LanguageService);
   protected readonly currencySymbol = computed(() =>
-    getCurrencySymbol(CURRENCY, 'narrow', this.language.locale()),
+    currencySymbol(this.data.currency, this.language.locale()),
   );
+  /** 2 for most currencies, 0 for those without cents (the amount must then be a whole number). */
+  protected readonly digits = currencyDigits(this.data.currency);
+  protected readonly step = this.digits === 0 ? '1' : '0.01';
   protected readonly maxAmountText = computed(() =>
     formatNumber(MAX_AMOUNT, this.language.locale()),
   );
@@ -78,7 +83,12 @@ export class ExpenseDialog {
     ],
     amount: [
       this.data.expense?.amount ?? (null as number | null),
-      [Validators.required, Validators.min(0.01), Validators.max(MAX_AMOUNT), atMostTwoDecimals],
+      [
+        Validators.required,
+        Validators.min(this.digits === 0 ? 1 : 0.01),
+        Validators.max(MAX_AMOUNT),
+        maxDecimals(this.digits),
+      ],
     ],
     date: [this.data.expense?.date ?? todayIso(), Validators.required],
     paidByUserId: [
@@ -103,9 +113,14 @@ export class ExpenseDialog {
   }
 }
 
-function atMostTwoDecimals(control: AbstractControl<number | null>): ValidationErrors | null {
-  const value = control.value;
-  return value === null || Math.round(value * 100) / 100 === value ? null : { decimals: true };
+function maxDecimals(digits: number) {
+  const factor = 10 ** digits;
+  return (control: AbstractControl<number | null>): ValidationErrors | null => {
+    const value = control.value;
+    return value === null || Math.round(value * factor) / factor === value
+      ? null
+      : { decimals: true };
+  };
 }
 
 /** Today's date in the user's time zone, as the API expects it (yyyy-MM-dd). */

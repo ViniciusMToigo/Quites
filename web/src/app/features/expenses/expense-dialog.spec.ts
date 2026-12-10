@@ -31,6 +31,7 @@ describe('ExpenseDialog', () => {
   it('returns a trimmed request with a numeric amount', async () => {
     const { fixture, element, close } = await render({
       members: [ALICE, BOB],
+      currency: 'BRL',
       defaultPayerId: ALICE.id,
     });
 
@@ -50,6 +51,7 @@ describe('ExpenseDialog', () => {
   it('rejects amounts with more than two decimals', async () => {
     const { fixture, element, close } = await render({
       members: [ALICE, BOB],
+      currency: 'BRL',
       defaultPayerId: ALICE.id,
     });
 
@@ -65,6 +67,7 @@ describe('ExpenseDialog', () => {
   it('starts with the existing values when editing', async () => {
     const { element } = await render({
       members: [ALICE, BOB],
+      currency: 'BRL',
       defaultPayerId: ALICE.id,
       expense: {
         id: 'e1',
@@ -82,5 +85,22 @@ describe('ExpenseDialog', () => {
       element.querySelector<HTMLInputElement>('input[formControlName=description]')!.value,
     ).toBe('Dinner');
     expect(element.querySelector<HTMLInputElement>('input[type=date]')!.value).toBe('2026-11-01');
+  });
+
+  it('only accepts whole amounts in a currency without cents', async () => {
+    const { fixture, element, close } = await render({
+      members: [ALICE, BOB],
+      currency: 'JPY',
+      defaultPayerId: ALICE.id,
+    });
+
+    expect(element.textContent).toContain('Amount (¥)');
+    type(element, 'input[formControlName=description]', 'Ramen');
+    type(element, 'input[formControlName=amount]', '1500.5');
+    element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+    await fixture.whenStable();
+
+    expect(close).not.toHaveBeenCalled();
+    expect(element.textContent).toContain('Use whole numbers in this currency.');
   });
 });

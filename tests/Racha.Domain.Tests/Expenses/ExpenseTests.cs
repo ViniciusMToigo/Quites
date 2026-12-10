@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Racha.Domain.Common;
 using Racha.Domain.Expenses;
+using Racha.Domain.Groups;
 using static Racha.Domain.Tests.TestData;
 
 namespace Racha.Domain.Tests.Expenses;
@@ -142,5 +143,27 @@ public class ExpenseTests
         var act = () => expense.Update(group, "Dinner", 90m, Today, Dave);
 
         act.Should().Throw<DomainException>();
+    }
+
+    [Fact]
+    public void Create_InGroupWithoutCents_SplitsIntoWholeUnits()
+    {
+        var group = Group.Create("Trip to Tokyo", Alice, "JPY");
+        group.AddMember(Bob);
+        group.AddMember(Carol);
+
+        var expense = Expense.Create(group, "Ramen", 2500m, Today, Alice);
+
+        expense.Shares.Select(s => s.Amount).Should().Equal(834m, 833m, 833m);
+    }
+
+    [Fact]
+    public void Create_InGroupWithoutCents_RejectsCents()
+    {
+        var group = Group.Create("Trip to Tokyo", Alice, "JPY");
+
+        var act = () => Expense.Create(group, "Ramen", 2500.50m, Today, Alice);
+
+        act.Should().Throw<DomainException>().WithMessage("*whole number*");
     }
 }

@@ -19,6 +19,9 @@ public sealed class ExpenseRepository(RachaDbContext db) : IExpenseRepository
             .OrderByDescending(e => e.Date)
             .ToListAsync(cancellationToken);
 
+    public Task<bool> AnyInGroupAsync(Guid groupId, CancellationToken cancellationToken) =>
+        db.Expenses.AnyAsync(e => e.GroupId == groupId, cancellationToken);
+
     public void Add(Expense expense) => db.Expenses.Add(expense);
 
     public void Remove(Expense expense) => db.Expenses.Remove(expense);

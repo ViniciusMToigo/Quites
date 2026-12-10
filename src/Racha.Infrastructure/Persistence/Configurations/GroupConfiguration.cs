@@ -13,6 +13,7 @@ internal sealed class GroupConfiguration : IEntityTypeConfiguration<Group>
         builder.Property(g => g.Id).ValueGeneratedNever();
 
         builder.Property(g => g.Name).HasMaxLength(Group.MaxNameLength).IsRequired();
+        builder.Property(g => g.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
 
         // A user who created groups can't be deleted out from under them.
         builder.HasOne<User>()

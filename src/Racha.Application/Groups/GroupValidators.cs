@@ -8,6 +8,7 @@ public sealed class CreateGroupRequestValidator : AbstractValidator<CreateGroupR
     public CreateGroupRequestValidator()
     {
         RuleFor(r => r.Name).NotEmpty().MaximumLength(Group.MaxNameLength);
+        RuleFor(r => r.Currency).SupportedCurrency();
     }
 }
 
@@ -16,7 +17,14 @@ public sealed class UpdateGroupRequestValidator : AbstractValidator<UpdateGroupR
     public UpdateGroupRequestValidator()
     {
         RuleFor(r => r.Name).NotEmpty().MaximumLength(Group.MaxNameLength);
+        RuleFor(r => r.Currency).SupportedCurrency();
     }
+}
+
+internal static class CurrencyRules
+{
+    public static IRuleBuilderOptions<T, string> SupportedCurrency<T>(this IRuleBuilder<T, string> rule) =>
+        rule.NotEmpty().Must(Currencies.IsSupported).WithMessage("Choose a supported currency.");
 }
 
 public sealed class AddMemberRequestValidator : AbstractValidator<AddMemberRequest>

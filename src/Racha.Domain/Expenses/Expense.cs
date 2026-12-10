@@ -58,7 +58,8 @@ public sealed class Expense : Entity
             throw new DomainException("The payer must be a member of the group.");
         }
 
-        var newShares = EqualSplitter.Split(amount, group.Members.Select(m => m.UserId));
+        var newShares = EqualSplitter.Split(
+            amount, group.Members.Select(m => m.UserId), Currencies.DecimalPlaces(group.Currency));
 
         Description = validDescription;
         Amount = amount;

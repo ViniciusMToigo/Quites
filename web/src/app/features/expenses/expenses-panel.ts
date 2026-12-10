@@ -114,6 +114,7 @@ export class ExpensesPanel {
   ): void {
     const data: ExpenseDialogData = {
       members: this.group().members,
+      currency: this.group().currency,
       expense,
       defaultPayerId: this.auth.currentUser()?.id ?? this.group().members[0].id,
     };

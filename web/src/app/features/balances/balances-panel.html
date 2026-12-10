@@ -23,7 +23,7 @@
               <span class="visually-hidden">{{ 'balances.pays' | transloco }}</span>
             </span>
             <span class="person">{{ transfer.toName }}</span>
-            <span class="amount">{{ transfer.amount | money }}</span>
+            <span class="amount">{{ transfer.amount | money: currency() }}</span>
           </li>
         }
       </ul>
@@ -39,10 +39,14 @@
           <span class="amount">
             @switch (status(balance)) {
               @case ('owed') {
-                {{ 'balances.getsBack' | transloco: { amount: (balance.amount | money) } }}
+                {{
+                  'balances.getsBack' | transloco: { amount: (balance.amount | money: currency()) }
+                }}
               }
               @case ('owes') {
-                {{ 'balances.owes' | transloco: { amount: (abs(balance.amount) | money) } }}
+                {{
+                  'balances.owes' | transloco: { amount: (abs(balance.amount) | money: currency()) }
+                }}
               }
               @default {
                 {{ 'balances.settled' | transloco }}

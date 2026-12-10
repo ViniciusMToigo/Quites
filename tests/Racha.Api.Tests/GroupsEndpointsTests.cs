@@ -22,7 +22,7 @@ public class GroupsEndpointsTests(RachaApiFactory factory)
     {
         var alice = await factory.CreateUserAsync("Alice");
 
-        var response = await alice.Client.PostAsJsonAsync("/api/groups", new CreateGroupRequest("Trip to Floripa"));
+        var response = await alice.Client.PostAsJsonAsync("/api/groups", new CreateGroupRequest("Trip to Floripa", "BRL"));
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var group = await response.Content.ReadFromJsonAsync<GroupDto>();
@@ -37,7 +37,7 @@ public class GroupsEndpointsTests(RachaApiFactory factory)
     {
         var alice = await factory.CreateUserAsync("Alice");
 
-        var response = await alice.Client.PostAsJsonAsync("/api/groups", new CreateGroupRequest(""));
+        var response = await alice.Client.PostAsJsonAsync("/api/groups", new CreateGroupRequest("", "BRL"));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await response.Content.ReadFromJsonAsync<ValidationProblemDetails>())!.Errors.Should().ContainKey("name");
@@ -103,7 +103,7 @@ public class GroupsEndpointsTests(RachaApiFactory factory)
         var alice = await factory.CreateUserAsync("Alice");
         var group = await alice.CreateGroupAsync("House");
 
-        var response = await alice.Client.PutAsJsonAsync($"/api/groups/{group.Id}", new UpdateGroupRequest("Beach house"));
+        var response = await alice.Client.PutAsJsonAsync($"/api/groups/{group.Id}", new UpdateGroupRequest("Beach house", "BRL"));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadFromJsonAsync<GroupDto>())!.Name.Should().Be("Beach house");
@@ -132,5 +132,29 @@ public class GroupsEndpointsTests(RachaApiFactory factory)
 
         deleted.StatusCode.Should().Be(HttpStatusCode.NoContent);
         afterwards.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task CreateGroup_InAnotherCurrency_ReturnsItEverywhere()
+    {
+        var alice = await factory.CreateUserAsync("Alice");
+
+        var group = await alice.CreateGroupAsync("Trip to Tokyo", "JPY");
+
+        group.Currency.Should().Be("JPY");
+        var mine = await alice.Client.GetFromJsonAsync<List<GroupSummaryDto>>("/api/groups");
+        mine!.Single(g => g.Id == group.Id).Currency.Should().Be("JPY");
+    }
+
+    [Fact]
+    public async Task UpdateGroup_CurrencyAfterTheFirstExpense_Returns409()
+    {
+        var alice = await factory.CreateUserAsync("Alice");
+        var group = await alice.CreateGroupAsync("House");
+        await alice.CreateExpenseAsync(group.Id, "Internet", 100m, alice.User.Id);
+
+        var response = await alice.Client.PutAsJsonAsync($"/api/groups/{group.Id}", new UpdateGroupRequest("House", "USD"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
 }

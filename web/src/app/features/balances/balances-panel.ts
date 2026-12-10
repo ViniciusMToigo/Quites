@@ -20,6 +20,8 @@ export class BalancesPanel {
   private readonly expensesApi = inject(ExpensesApi);
 
   readonly groupId = input.required<string>();
+  /** ISO code of the group's currency, for formatting amounts. */
+  readonly currency = input.required<string>();
 
   protected readonly balances = rxResource({
     params: () => this.groupId(),

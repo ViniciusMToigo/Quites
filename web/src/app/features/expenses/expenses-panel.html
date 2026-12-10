@@ -1,7 +1,7 @@
 <div class="toolbar">
   <div class="total">
     <span class="label">{{ 'expenses.total' | transloco }}</span>
-    <span class="value">{{ total() | money }}</span>
+    <span class="value">{{ total() | money: group().currency }}</span>
   </div>
   <button mat-flat-button type="button" (click)="add()">
     <mat-icon>add</mat-icon>
@@ -34,9 +34,12 @@
             </span>
           </div>
           <div class="amounts">
-            <span class="amount">{{ expense.amount | money }}</span>
+            <span class="amount">{{ expense.amount | money: group().currency }}</span>
             <span class="share">
-              {{ 'expenses.yourShare' | transloco: { amount: (myShare(expense) | money) } }}
+              {{
+                'expenses.yourShare'
+                  | transloco: { amount: (myShare(expense) | money: group().currency) }
+              }}
             </span>
           </div>
           <div class="actions">

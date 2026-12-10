@@ -15,6 +15,7 @@ public class GroupServiceTests
 {
     private readonly IGroupRepository _groups = Substitute.For<IGroupRepository>();
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
+    private readonly IExpenseRepository _expenses = Substitute.For<IExpenseRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly GroupService _sut;
 
@@ -24,6 +25,7 @@ public class GroupServiceTests
         _sut = new GroupService(
             _groups,
             _users,
+            _expenses,
             _unitOfWork,
             new CreateGroupRequestValidator(),
             new UpdateGroupRequestValidator(),
@@ -40,7 +42,7 @@ public class GroupServiceTests
     [Fact]
     public async Task CreateAsync_CreatesGroupWithCurrentUserAsOnlyMember()
     {
-        var result = await _sut.CreateAsync(Alice.Id, new CreateGroupRequest("Trip to Floripa"), Ct);
+        var result = await _sut.CreateAsync(Alice.Id, new CreateGroupRequest("Trip to Floripa", "BRL"), Ct);
 
         result.Name.Should().Be("Trip to Floripa");
         result.CreatedByUserId.Should().Be(Alice.Id);
@@ -52,7 +54,7 @@ public class GroupServiceTests
     [Fact]
     public async Task CreateAsync_WithBlankName_ThrowsValidationAndSavesNothing()
     {
-        var act = () => _sut.CreateAsync(Alice.Id, new CreateGroupRequest(""), Ct);
+        var act = () => _sut.CreateAsync(Alice.Id, new CreateGroupRequest("", "BRL"), Ct);
 
         await act.Should().ThrowAsync<ValidationException>();
         _groups.DidNotReceive().Add(Arg.Any<Group>());
@@ -69,8 +71,8 @@ public class GroupServiceTests
 
         result.Should().BeEquivalentTo(new[]
         {
-            new GroupSummaryDto(trip.Id, trip.Name, 3),
-            new GroupSummaryDto(house.Id, house.Name, 2),
+            new GroupSummaryDto(trip.Id, trip.Name, 3, "BRL"),
+            new GroupSummaryDto(house.Id, house.Name, 2, "BRL"),
         });
     }
 
@@ -108,7 +110,7 @@ public class GroupServiceTests
     {
         var group = StoredGroup(Alice, Bob);
 
-        var result = await _sut.UpdateAsync(Alice.Id, group.Id, new UpdateGroupRequest("Beach house"), Ct);
+        var result = await _sut.UpdateAsync(Alice.Id, group.Id, new UpdateGroupRequest("Beach house", "BRL"), Ct);
 
         result.Name.Should().Be("Beach house");
         group.Name.Should().Be("Beach house");
@@ -120,7 +122,7 @@ public class GroupServiceTests
     {
         var group = StoredGroup(Alice, Bob);
 
-        var act = () => _sut.UpdateAsync(Bob.Id, group.Id, new UpdateGroupRequest("Beach house"), Ct);
+        var act = () => _sut.UpdateAsync(Bob.Id, group.Id, new UpdateGroupRequest("Beach house", "BRL"), Ct);
 
         await act.Should().ThrowAsync<ForbiddenException>();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -192,5 +194,50 @@ public class GroupServiceTests
         var act = () => _sut.AddMemberAsync(Dave.Id, group.Id, new AddMemberRequest("bob@example.com"), Ct);
 
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task CreateAsync_UsesTheRequestedCurrency()
+    {
+        var result = await _sut.CreateAsync(Alice.Id, new CreateGroupRequest("Trip to Tokyo", "jpy"), Ct);
+
+        result.Currency.Should().Be("JPY");
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ChangesTheCurrencyWhileTheGroupHasNoExpenses()
+    {
+        var group = StoredGroup(Alice, Bob);
+        _expenses.AnyInGroupAsync(group.Id, Ct).Returns(false);
+
+        var result = await _sut.UpdateAsync(Alice.Id, group.Id, new UpdateGroupRequest(group.Name, "USD"), Ct);
+
+        result.Currency.Should().Be("USD");
+        await _unitOfWork.Received(1).SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_CurrencyOfAGroupWithExpenses_ThrowsConflictAndChangesNothing()
+    {
+        var group = StoredGroup(Alice, Bob);
+        _expenses.AnyInGroupAsync(group.Id, Ct).Returns(true);
+
+        var act = () => _sut.UpdateAsync(Alice.Id, group.Id, new UpdateGroupRequest("Renamed", "USD"), Ct);
+
+        await act.Should().ThrowAsync<ConflictException>();
+        group.Currency.Should().Be("BRL");
+        group.Name.Should().NotBe("Renamed");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_SameCurrency_RenamesEvenWithExpenses()
+    {
+        var group = StoredGroup(Alice, Bob);
+        _expenses.AnyInGroupAsync(group.Id, Ct).Returns(true);
+
+        var result = await _sut.UpdateAsync(Alice.Id, group.Id, new UpdateGroupRequest("Renamed", "brl"), Ct);
+
+        result.Name.Should().Be("Renamed");
     }
 }

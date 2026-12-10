@@ -2,12 +2,14 @@ using Racha.Application.Users;
 
 namespace Racha.Application.Groups;
 
-public sealed record CreateGroupRequest(string Name);
+/// <summary>Currency: ISO 4217 code, e.g. "BRL" or "USD" (see Currencies.Supported).</summary>
+public sealed record CreateGroupRequest(string Name, string Currency);
 
-public sealed record UpdateGroupRequest(string Name);
+/// <summary>The currency can only change while the group has no expenses.</summary>
+public sealed record UpdateGroupRequest(string Name, string Currency);
 
 public sealed record AddMemberRequest(string Email);
 
-public sealed record GroupSummaryDto(Guid Id, string Name, int MemberCount);
+public sealed record GroupSummaryDto(Guid Id, string Name, int MemberCount, string Currency);
 
-public sealed record GroupDto(Guid Id, string Name, Guid CreatedByUserId, IReadOnlyList<UserDto> Members);
+public sealed record GroupDto(Guid Id, string Name, Guid CreatedByUserId, IReadOnlyList<UserDto> Members, string Currency);

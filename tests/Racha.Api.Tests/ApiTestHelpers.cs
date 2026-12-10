@@ -9,9 +9,12 @@ internal static class ApiTestHelpers
     public static readonly DateOnly Today = new(2026, 11, 4);
 
     /// <summary>Creates a group as <paramref name="owner"/> and adds the other users as members, through the API.</summary>
-    public static async Task<GroupDto> CreateGroupAsync(this ApiUser owner, string name, params ApiUser[] members)
+    public static Task<GroupDto> CreateGroupAsync(this ApiUser owner, string name, params ApiUser[] members) =>
+        owner.CreateGroupAsync(name, "BRL", members);
+
+    public static async Task<GroupDto> CreateGroupAsync(this ApiUser owner, string name, string currency, params ApiUser[] members)
     {
-        var response = await owner.Client.PostAsJsonAsync("/api/groups", new CreateGroupRequest(name));
+        var response = await owner.Client.PostAsJsonAsync("/api/groups", new CreateGroupRequest(name, currency));
         response.EnsureSuccessStatusCode();
         var group = (await response.Content.ReadFromJsonAsync<GroupDto>())!;
 

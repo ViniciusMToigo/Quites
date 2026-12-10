@@ -94,4 +94,23 @@ public class EqualSplitterTests
 
         act.Should().Throw<DomainException>();
     }
+
+    [Fact]
+    public void Split_CurrencyWithoutCents_GivesWholeSharesAndLeftoverUnitsToLowestIds()
+    {
+        var shares = EqualSplitter.Split(1000m, [Carol, Alice, Bob], decimalPlaces: 0);
+
+        shares.Should().Equal(
+            new Share(Alice, 334m),
+            new Share(Bob, 333m),
+            new Share(Carol, 333m));
+    }
+
+    [Fact]
+    public void Split_CurrencyWithoutCents_RejectsFractionalAmounts()
+    {
+        var act = () => EqualSplitter.Split(10.50m, [Alice, Bob], decimalPlaces: 0);
+
+        act.Should().Throw<DomainException>().WithMessage("*whole number*");
+    }
 }

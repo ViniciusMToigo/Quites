@@ -10,6 +10,7 @@ namespace Racha.Application.Groups;
 public sealed class GroupService(
     IGroupRepository groups,
     IUserRepository users,
+    IExpenseRepository expenses,
     IUnitOfWork unitOfWork,
     IValidator<CreateGroupRequest> createValidator,
     IValidator<UpdateGroupRequest> updateValidator,
@@ -19,7 +20,7 @@ public sealed class GroupService(
     {
         await createValidator.ValidateAndThrowAsync(request, cancellationToken);
 
-        var group = Group.Create(request.Name, currentUserId);
+        var group = Group.Create(request.Name, currentUserId, request.Currency);
         groups.Add(group);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -31,7 +32,7 @@ public sealed class GroupService(
         var myGroups = await groups.GetForUserAsync(currentUserId, cancellationToken);
 
         return myGroups
-            .Select(g => new GroupSummaryDto(g.Id, g.Name, g.Members.Count))
+            .Select(g => new GroupSummaryDto(g.Id, g.Name, g.Members.Count, g.Currency))
             .ToList();
     }
 
@@ -46,7 +47,15 @@ public sealed class GroupService(
         await updateValidator.ValidateAndThrowAsync(request, cancellationToken);
 
         var group = await GetForCreatorAsync(groupId, currentUserId, cancellationToken);
+
+        var currency = request.Currency.Trim().ToUpperInvariant();
+        if (currency != group.Currency && await expenses.AnyInGroupAsync(group.Id, cancellationToken))
+        {
+            throw new ConflictException("The currency can only change while the group has no expenses.");
+        }
+
         group.Rename(request.Name);
+        group.ChangeCurrency(currency);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await ToDtoAsync(group, cancellationToken);
@@ -96,6 +105,7 @@ public sealed class GroupService(
             group.Id,
             group.Name,
             group.CreatedByUserId,
-            members.OrderBy(u => u.Name, StringComparer.OrdinalIgnoreCase).Select(UserDto.From).ToList());
+            members.OrderBy(u => u.Name, StringComparer.OrdinalIgnoreCase).Select(UserDto.From).ToList(),
+            group.Currency);
     }
 }

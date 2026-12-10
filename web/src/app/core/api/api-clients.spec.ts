@@ -40,11 +40,11 @@ describe('API clients', () => {
     groups.get('g1').subscribe();
     expectCall('GET', `${api}/groups/g1`);
 
-    groups.create('Trip').subscribe();
-    expectCall('POST', `${api}/groups`, { name: 'Trip' });
+    groups.create('Trip', 'USD').subscribe();
+    expectCall('POST', `${api}/groups`, { name: 'Trip', currency: 'USD' });
 
-    groups.rename('g1', 'Beach').subscribe();
-    expectCall('PUT', `${api}/groups/g1`, { name: 'Beach' });
+    groups.update('g1', { name: 'Beach', currency: 'BRL' }).subscribe();
+    expectCall('PUT', `${api}/groups/g1`, { name: 'Beach', currency: 'BRL' });
 
     groups.delete('g1').subscribe();
     expectCall('DELETE', `${api}/groups/g1`);
