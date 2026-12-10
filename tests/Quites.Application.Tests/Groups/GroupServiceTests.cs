@@ -1,6 +1,7 @@
 using FluentAssertions;
 using FluentValidation;
 using NSubstitute;
+using Quites.Application.Abstractions.Email;
 using Quites.Application.Abstractions.Persistence;
 using Quites.Application.Common.Exceptions;
 using Quites.Application.Groups;
@@ -20,6 +21,8 @@ public class GroupServiceTests
     private readonly IExpenseRepository _expenses = Substitute.For<IExpenseRepository>();
     private readonly ISettlementRepository _settlements = Substitute.For<ISettlementRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly IEmailSender _emails = Substitute.For<IEmailSender>();
+    private readonly IAppLinks _links = Substitute.For<IAppLinks>();
     private readonly GroupService _sut;
 
     public GroupServiceTests()
@@ -34,7 +37,9 @@ public class GroupServiceTests
             new CreateGroupRequestValidator(),
             new UpdateGroupRequestValidator(),
             new AddMemberRequestValidator(),
-            new TransferOwnershipRequestValidator());
+            new TransferOwnershipRequestValidator(),
+            _emails,
+            _links);
     }
 
     private Group StoredGroup(User creator, params User[] others)
@@ -161,7 +166,7 @@ public class GroupServiceTests
         var group = StoredGroup(Alice);
         _users.GetByEmailAsync("bob@example.com", Ct).Returns(Bob);
 
-        var result = await _sut.AddMemberAsync(Alice.Id, group.Id, new AddMemberRequest(" Bob@Example.com "), Ct);
+        var result = await _sut.AddMemberAsync(Alice.Id, group.Id, new AddMemberRequest(" Bob@Example.com "), null, Ct);
 
         result.Members.Select(m => m.Id).Should().Contain(Bob.Id);
         group.IsMember(Bob.Id).Should().BeTrue();
@@ -169,14 +174,57 @@ public class GroupServiceTests
     }
 
     [Fact]
-    public async Task AddMemberAsync_WithUnknownEmail_ThrowsNotFound()
+    public async Task AddMemberAsync_WithAnEmailWithoutAccount_InvitesThem()
     {
         var group = StoredGroup(Alice);
         _users.GetByEmailAsync("ghost@example.com", Ct).Returns((User?)null);
+        _links.SignUp("ghost@example.com").Returns("https://app.test/register?email=ghost%40example.com");
 
-        var act = () => _sut.AddMemberAsync(Alice.Id, group.Id, new AddMemberRequest("ghost@example.com"), Ct);
+        var result = await _sut.AddMemberAsync(Alice.Id, group.Id, new AddMemberRequest("Ghost@Example.com"), "pt-BR", Ct);
 
-        await act.Should().ThrowAsync<NotFoundException>();
+        var invited = result.Members.Should().ContainSingle(m => m.Email == "ghost@example.com").Subject;
+        invited.Name.Should().Be("ghost");
+        invited.EmailConfirmed.Should().BeFalse();
+        _users.Received(1).Add(Arg.Is<User>(u => u.Email == "ghost@example.com" && u.IsInvited));
+        await _emails.Received(1).SendAsync(
+            Arg.Is<EmailMessage>(m =>
+                m.ToEmail == "ghost@example.com"
+                && m.Subject == "Alice adicionou você em \"Trip to Floripa\" no Quites"
+                && m.TextBody.Contains("https://app.test/register?email=ghost%40example.com")),
+            Ct);
+    }
+
+    [Fact]
+    public async Task AddMemberAsync_WithAName_UsesItForTheInvitedPerson()
+    {
+        var group = StoredGroup(Alice);
+
+        var result = await _sut.AddMemberAsync(Alice.Id, group.Id, new AddMemberRequest("ghost@example.com", "Gaspar"), null, Ct);
+
+        result.Members.Should().Contain(m => m.Name == "Gaspar" && !m.EmailConfirmed);
+    }
+
+    [Fact]
+    public async Task AddMemberAsync_RegisteredUser_IsNotEmailed()
+    {
+        var group = StoredGroup(Alice);
+        _users.GetByEmailAsync("bob@example.com", Ct).Returns(Bob);
+
+        await _sut.AddMemberAsync(Alice.Id, group.Id, new AddMemberRequest("bob@example.com"), null, Ct);
+
+        await _emails.DidNotReceive().SendAsync(Arg.Any<EmailMessage>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AddMemberAsync_WhenTheInvitationCantBeSent_StillAddsThePerson()
+    {
+        var group = StoredGroup(Alice);
+        _emails.SendAsync(Arg.Any<EmailMessage>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new EmailDeliveryException("down")));
+
+        var result = await _sut.AddMemberAsync(Alice.Id, group.Id, new AddMemberRequest("ghost@example.com"), null, Ct);
+
+        result.Members.Should().Contain(m => m.Email == "ghost@example.com");
     }
 
     [Fact]
@@ -185,7 +233,7 @@ public class GroupServiceTests
         var group = StoredGroup(Alice, Bob);
         _users.GetByEmailAsync("bob@example.com", Ct).Returns(Bob);
 
-        var act = () => _sut.AddMemberAsync(Alice.Id, group.Id, new AddMemberRequest("bob@example.com"), Ct);
+        var act = () => _sut.AddMemberAsync(Alice.Id, group.Id, new AddMemberRequest("bob@example.com"), null, Ct);
 
         await act.Should().ThrowAsync<DomainException>();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -196,7 +244,7 @@ public class GroupServiceTests
     {
         var group = StoredGroup(Alice);
 
-        var act = () => _sut.AddMemberAsync(Dave.Id, group.Id, new AddMemberRequest("bob@example.com"), Ct);
+        var act = () => _sut.AddMemberAsync(Dave.Id, group.Id, new AddMemberRequest("bob@example.com"), null, Ct);
 
         await act.Should().ThrowAsync<NotFoundException>();
     }
@@ -277,7 +325,7 @@ public class GroupServiceTests
         _users.GetByEmailAsync(demoBob.Email, Ct).Returns(demoBob);
         _users.GetByIdAsync(Alice.Id, Ct).Returns(Alice);
 
-        var act = () => _sut.AddMemberAsync(Alice.Id, group.Id, new AddMemberRequest(demoBob.Email), Ct);
+        var act = () => _sut.AddMemberAsync(Alice.Id, group.Id, new AddMemberRequest(demoBob.Email), null, Ct);
 
         await act.Should().ThrowAsync<NotFoundException>();
         group.IsMember(demoBob.Id).Should().BeFalse();
@@ -293,7 +341,7 @@ public class GroupServiceTests
         _users.GetByIdAsync(demoAlice.Id, Ct).Returns(demoAlice);
         _users.GetByEmailAsync("bob@example.com", Ct).Returns(Bob);
 
-        var act = () => _sut.AddMemberAsync(demoAlice.Id, group.Id, new AddMemberRequest("bob@example.com"), Ct);
+        var act = () => _sut.AddMemberAsync(demoAlice.Id, group.Id, new AddMemberRequest("bob@example.com"), null, Ct);
 
         await act.Should().ThrowAsync<NotFoundException>();
     }

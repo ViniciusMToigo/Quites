@@ -103,4 +103,17 @@ public class UserTests
     {
         User.CreateDemo("Alice", "alice@demo.quites.dev", "hash", Guid.NewGuid()).EmailConfirmed.Should().BeTrue();
     }
+
+    [Fact]
+    public void CreateInvited_HasNoPasswordAndIsUnconfirmed()
+    {
+        var user = User.CreateInvited("Ghost", " Ghost@Example.com ");
+
+        user.Email.Should().Be("ghost@example.com");
+        user.IsInvited.Should().BeTrue();
+        user.EmailConfirmed.Should().BeFalse();
+
+        user.ChangePasswordHash("hash");
+        user.IsInvited.Should().BeFalse();
+    }
 }

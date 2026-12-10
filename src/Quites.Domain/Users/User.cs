@@ -40,6 +40,21 @@ public sealed class User : Entity
             PasswordHash = Guard.RequiredText(passwordHash, int.MaxValue, "password hash"),
         };
 
+    /// <summary>
+    /// Someone added to a group by e-mail before they had an account. They have no password, so nobody
+    /// can log in as them; signing up with this e-mail (and confirming it) turns this into their account,
+    /// with the groups and expenses they were already in.
+    /// </summary>
+    public static User CreateInvited(string name, string email) =>
+        new()
+        {
+            Name = Guard.RequiredText(name, MaxNameLength, "name"),
+            Email = NormalizeEmail(email),
+        };
+
+    /// <summary>Invited and never signed up yet (see <see cref="CreateInvited"/>).</summary>
+    public bool IsInvited => PasswordHash.Length == 0;
+
     /// <summary>A person of a demo copy. Demo users never log in with a password.</summary>
     public static User CreateDemo(string name, string email, string passwordHash, Guid sandboxId)
     {

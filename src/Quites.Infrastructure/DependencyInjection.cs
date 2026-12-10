@@ -53,6 +53,8 @@ public static class DependencyInjection
     {
         var section = configuration.GetSection(EmailOptions.SectionName);
         services.AddOptions<EmailOptions>().Bind(section);
+        services.AddOptions<AppOptions>().Bind(configuration.GetSection(AppOptions.SectionName));
+        services.AddSingleton<IAppLinks, AppLinks>();
 
         if (string.IsNullOrWhiteSpace(section[nameof(EmailOptions.BrevoApiKey)]))
         {

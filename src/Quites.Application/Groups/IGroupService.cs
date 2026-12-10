@@ -14,8 +14,12 @@ public interface IGroupService
     /// <summary>Only the group's manager can delete it.</summary>
     Task DeleteAsync(Guid currentUserId, Guid groupId, CancellationToken cancellationToken);
 
-    /// <summary>Any member can add another registered user by e-mail.</summary>
-    Task<GroupDto> AddMemberAsync(Guid currentUserId, Guid groupId, AddMemberRequest request, CancellationToken cancellationToken);
+    /// <summary>
+    /// Any member can add someone by e-mail. Without an account yet, the person is invited: added to the
+    /// group as not confirmed, and e-mailed a link to sign up (in <paramref name="language"/>).
+    /// </summary>
+    Task<GroupDto> AddMemberAsync(
+        Guid currentUserId, Guid groupId, AddMemberRequest request, string? language, CancellationToken cancellationToken);
 
     /// <summary>
     /// Removes a member. Anyone can leave (their own id); only the manager can remove someone else.

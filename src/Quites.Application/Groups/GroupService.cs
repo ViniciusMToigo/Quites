@@ -1,5 +1,7 @@
 using FluentValidation;
+using Quites.Application.Abstractions.Email;
 using Quites.Application.Abstractions.Persistence;
+using Quites.Application.Auth;
 using Quites.Application.Common.Exceptions;
 using Quites.Application.Users;
 using Quites.Domain.Balances;
@@ -17,7 +19,9 @@ public sealed class GroupService(
     IValidator<CreateGroupRequest> createValidator,
     IValidator<UpdateGroupRequest> updateValidator,
     IValidator<AddMemberRequest> addMemberValidator,
-    IValidator<TransferOwnershipRequest> transferValidator) : IGroupService
+    IValidator<TransferOwnershipRequest> transferValidator,
+    IEmailSender emailSender,
+    IAppLinks appLinks) : IGroupService
 {
     public async Task<GroupDto> CreateAsync(Guid currentUserId, CreateGroupRequest request, CancellationToken cancellationToken)
     {
@@ -77,28 +81,61 @@ public sealed class GroupService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<GroupDto> AddMemberAsync(Guid currentUserId, Guid groupId, AddMemberRequest request, CancellationToken cancellationToken)
+    public async Task<GroupDto> AddMemberAsync(
+        Guid currentUserId, Guid groupId, AddMemberRequest request, string? language, CancellationToken cancellationToken)
     {
         await addMemberValidator.ValidateAndThrowAsync(request, cancellationToken);
 
         var group = await groups.GetForMemberAsync(groupId, currentUserId, cancellationToken);
+        var me = await users.GetByIdAsync(currentUserId, cancellationToken)
+            ?? throw new NotFoundException("User", currentUserId);
 
         var email = User.NormalizeEmail(request.Email);
-        var user = await users.GetByEmailAsync(email, cancellationToken)
-            ?? throw new NotFoundException("User", email);
+        var user = await users.GetByEmailAsync(email, cancellationToken);
 
         // Demo copies are sealed off: a demo visitor can only add the people of their own copy, and real
         // users never see demo people. So the copy can be deleted cleanly, and nobody is spammed into one.
-        var me = await users.GetByIdAsync(currentUserId, cancellationToken);
-        if (me?.DemoSandboxId != user.DemoSandboxId)
+        if (me.IsDemo || user?.IsDemo == true)
         {
-            throw new NotFoundException("User", email);
+            if (user is null || me.DemoSandboxId != user.DemoSandboxId)
+            {
+                throw new NotFoundException("User", email);
+            }
+        }
+        else if (user is null)
+        {
+            // No account yet: they are invited, and join for real by signing up with this e-mail.
+            var name = string.IsNullOrWhiteSpace(request.Name) ? email[..email.IndexOf('@')] : request.Name;
+            user = User.CreateInvited(name, email);
+            users.Add(user);
         }
 
         group.AddMember(user.Id);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
+        if (!user.EmailConfirmed && !user.IsDemo)
+        {
+            await InviteAsync(user, me, group, language, cancellationToken);
+        }
+
         return await ToDtoAsync(group, cancellationToken);
+    }
+
+    /// <summary>
+    /// E-mails the link to sign up. Best effort: the person is in the group either way, and can still
+    /// sign up with this e-mail if the message never arrives.
+    /// </summary>
+    private async Task InviteAsync(User invited, User inviter, Group group, string? language, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await emailSender.SendAsync(
+                AccountEmails.Invitation(invited, inviter.Name, group.Name, appLinks.SignUp(invited.Email), language),
+                cancellationToken);
+        }
+        catch (EmailDeliveryException)
+        {
+        }
     }
 
     public async Task RemoveMemberAsync(Guid currentUserId, Guid groupId, Guid userId, CancellationToken cancellationToken)

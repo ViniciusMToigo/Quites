@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -9,6 +10,7 @@ import { Group, GroupSummary } from '../models/api.models';
 export class GroupsApi {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${inject(APP_CONFIG).apiUrl}/groups`;
+  private readonly document = inject(DOCUMENT);
 
   listMine(): Observable<GroupSummary[]> {
     return this.http.get<GroupSummary[]>(this.baseUrl);
@@ -33,8 +35,16 @@ export class GroupsApi {
     return this.http.delete<void>(`${this.baseUrl}/${groupId}`);
   }
 
-  addMember(groupId: string, email: string): Observable<Group> {
-    return this.http.post<Group>(`${this.baseUrl}/${groupId}/members`, { email });
+  /**
+   * Adds someone by e-mail. Without an account they are invited: added as not confirmed (with `name`,
+   * if given) and e-mailed a link to sign up, in the app's current language.
+   */
+  addMember(groupId: string, email: string, name?: string): Observable<Group> {
+    return this.http.post<Group>(
+      `${this.baseUrl}/${groupId}/members`,
+      name ? { email, name } : { email },
+      { headers: { 'Accept-Language': this.document.documentElement.lang || 'en' } },
+    );
   }
 
   /**

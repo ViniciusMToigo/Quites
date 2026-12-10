@@ -13,7 +13,11 @@ public sealed record CreateGroupRequest(string Name, string? Currency = null);
 /// </summary>
 public sealed record UpdateGroupRequest(string Name, string? Currency = null);
 
-public sealed record AddMemberRequest(string Email);
+/// <summary>
+/// Name: only used when the e-mail has no account yet. The person is then invited: added with this name
+/// (or the start of the e-mail) and sent an e-mail to sign up.
+/// </summary>
+public sealed record AddMemberRequest(string Email, string? Name = null);
 
 /// <summary>The member who becomes the group's new manager.</summary>
 public sealed record TransferOwnershipRequest(Guid UserId);

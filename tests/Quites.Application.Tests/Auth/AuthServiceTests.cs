@@ -100,6 +100,32 @@ public class AuthServiceTests
     }
 
     [Fact]
+    public async Task RegisterAsync_SomeoneInvitedToAGroup_TakesOverTheInvitedAccount()
+    {
+        var invited = User.CreateInvited("alice", "alice@example.com");
+        _users.GetByEmailAsync("alice@example.com", Arg.Any<CancellationToken>()).Returns(invited);
+
+        await _sut.RegisterAsync(new RegisterRequest("Alice Smith", "alice@example.com", "Passw0rd!"), null, Ct);
+
+        invited.Name.Should().Be("Alice Smith");
+        invited.IsInvited.Should().BeFalse();
+        _users.DidNotReceive().Add(Arg.Any<User>());
+        _emails.Sent.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task LoginAsync_AsSomeoneOnlyInvited_FailsLikeAWrongPassword()
+    {
+        var invited = User.CreateInvited("alice", "alice@example.com");
+        _users.GetByEmailAsync("alice@example.com", Arg.Any<CancellationToken>()).Returns(invited);
+        _hasher.Verify(Arg.Any<string>(), "").Returns(false);
+
+        var act = () => _sut.LoginAsync(new LoginRequest("alice@example.com", "Passw0rd!"), null, Ct);
+
+        await act.Should().ThrowAsync<InvalidCredentialsException>();
+    }
+
+    [Fact]
     public async Task RegisterAsync_WithInvalidRequest_ThrowsValidationBeforeTouchingTheDatabase()
     {
         var act = () => _sut.RegisterAsync(new RegisterRequest("Alice", "alice@example.com", "weak"), null, Ct);

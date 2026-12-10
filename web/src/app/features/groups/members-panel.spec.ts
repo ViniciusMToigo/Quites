@@ -12,7 +12,8 @@ describe('MembersPanel', () => {
   let httpTesting: HttpTestingController;
   const soloGroup: Group = { ...TRIP, members: [ALICE] };
 
-  async function render(group = soloGroup) {
+  /** Every dialog closes with `dialogResult`: "yes" for confirmations, or who to add. */
+  async function render(group = soloGroup, dialogResult: unknown = true) {
     TestBed.configureTestingModule({
       imports: [MembersPanel],
       providers: [
@@ -20,7 +21,7 @@ describe('MembersPanel', () => {
         provideHttpClientTesting(),
         { provide: APP_CONFIG, useValue: TEST_CONFIG },
         // Confirmation dialogs answer "yes" straight away.
-        { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(true) }) } },
+        { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(dialogResult) }) } },
       ],
     });
     httpTesting = TestBed.inject(HttpTestingController);
@@ -31,11 +32,8 @@ describe('MembersPanel', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
 
-  function submitEmail(element: HTMLElement, email: string): void {
-    const input = element.querySelector<HTMLInputElement>('input[type=email]')!;
-    input.value = email;
-    input.dispatchEvent(new Event('input'));
-    element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+  function clickAdd(element: HTMLElement): void {
+    element.querySelector<HTMLButtonElement>('.add-wide')!.click();
   }
 
   afterEach(() => httpTesting.verify());
@@ -91,33 +89,52 @@ describe('MembersPanel', () => {
   });
 
   it('adds a member by email and emits the updated group', async () => {
-    const { fixture, element } = await render();
+    const { fixture, element } = await render(soloGroup, { email: BOB.email });
     const emitted: Group[] = [];
     fixture.componentInstance.groupChange.subscribe((group) => emitted.push(group));
 
-    submitEmail(element, BOB.email);
+    clickAdd(element);
     const request = httpTesting.expectOne(`${TEST_CONFIG.apiUrl}/groups/${TRIP.id}/members`);
     expect(request.request.body).toEqual({ email: BOB.email });
     request.flush(TRIP);
     await fixture.whenStable();
 
     expect(emitted).toEqual([TRIP]);
+    expect(document.body.textContent).toContain('Member added.');
   });
 
-  it('shows the API error when the user does not exist', async () => {
-    const { fixture, element } = await render();
+  it('invites someone without an account, and shows them as not verified', async () => {
+    const ghost = {
+      id: 'ghost-id',
+      name: 'Gaspar',
+      email: 'ghost@quites.dev',
+      emailConfirmed: false,
+    };
+    const { fixture, element } = await render(soloGroup, { email: ghost.email, name: 'Gaspar' });
+    fixture.componentInstance.groupChange.subscribe((group) =>
+      fixture.componentRef.setInput('group', group),
+    );
 
-    submitEmail(element, 'ghost@quites.dev');
-    httpTesting
-      .expectOne(`${TEST_CONFIG.apiUrl}/groups/${TRIP.id}/members`)
-      .flush(
-        { detail: "User 'ghost@quites.dev' was not found." },
-        { status: 404, statusText: 'Not Found' },
-      );
+    clickAdd(element);
+    const request = httpTesting.expectOne(`${TEST_CONFIG.apiUrl}/groups/${TRIP.id}/members`);
+    expect(request.request.body).toEqual({ email: ghost.email, name: 'Gaspar' });
+    request.flush({ ...soloGroup, members: [ALICE, ghost] });
     await fixture.whenStable();
 
-    expect(element.querySelector('.hint-error')?.textContent).toContain(
-      'No Quites account uses this email.',
-    );
+    expect(document.body.textContent).toContain('Invitation sent to ghost@quites.dev.');
+    const rows = [...element.querySelectorAll('mat-list-item')];
+    expect(rows[1].querySelector('.badge.pending')!.textContent).toContain('not verified');
+  });
+
+  it('says when the person is already in the group', async () => {
+    const { fixture, element } = await render(soloGroup, { email: ALICE.email });
+
+    clickAdd(element);
+    httpTesting
+      .expectOne(`${TEST_CONFIG.apiUrl}/groups/${TRIP.id}/members`)
+      .flush({ detail: 'already' }, { status: 400, statusText: 'Bad Request' });
+    await fixture.whenStable();
+
+    expect(document.body.textContent).toContain('This person is already in the group.');
   });
 });

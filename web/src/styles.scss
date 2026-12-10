@@ -42,3 +42,16 @@ body {
 mat-form-field {
   width: 100%;
 }
+
+// Messages at the bottom of the screen (see Notifier): green when something worked, red when it failed.
+.mat-mdc-snack-bar-container.snack-success {
+  --mat-snack-bar-container-color: #1b7f3b;
+  --mat-snack-bar-supporting-text-color: #ffffff;
+  --mat-snack-bar-button-color: #ffffff;
+}
+
+.mat-mdc-snack-bar-container.snack-error {
+  --mat-snack-bar-container-color: var(--mat-sys-error);
+  --mat-snack-bar-supporting-text-color: var(--mat-sys-on-error);
+  --mat-snack-bar-button-color: var(--mat-sys-on-error);
+}

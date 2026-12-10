@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -28,9 +28,12 @@ export const STRONG_PASSWORD = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,128}$/;
   templateUrl: './register-page.html',
   styleUrl: './auth-page.scss',
 })
-export class RegisterPage {
+export class RegisterPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+
+  /** Pre-filled from an invitation link (?email=...). */
+  readonly email = input<string>('');
 
   protected readonly submitting = signal(false);
   /** Translation key of the error to show, so it follows language changes. */
@@ -41,6 +44,12 @@ export class RegisterPage {
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.pattern(STRONG_PASSWORD)]],
   });
+
+  ngOnInit(): void {
+    if (this.email()) {
+      this.form.controls.email.setValue(this.email());
+    }
+  }
 
   protected submit(): void {
     if (this.form.invalid) {

@@ -87,7 +87,7 @@
                 }}
               </span>
               <span class="meta">
-                {{ payment.date | date: 'mediumDate' : undefined : language.locale() }}
+                {{ payment.date | date: 'dd/MM/yyyy' }}
               </span>
             </div>
             <span class="amount">{{ payment.amount | money: group().currency }}</span>

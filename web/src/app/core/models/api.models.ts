@@ -6,6 +6,8 @@ export interface User {
   email: string;
   /** A person of a demo copy: everything in it is deleted when they log out. */
   isDemo?: boolean;
+  /** False for someone invited to a group who hasn't signed up and confirmed their e-mail yet. */
+  emailConfirmed?: boolean;
 }
 
 export interface RegisterRequest {

@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { ALICE, BOB, TEST_CONFIG, TRIP, sessionFor } from '../../../testing/test-config';
@@ -25,6 +25,14 @@ describe('ExpensesPanel', () => {
     ],
   };
 
+  let fixture: ComponentFixture<ExpensesPanel>;
+
+  /** Opens every expense, to see its details. */
+  async function expandAll(element: HTMLElement): Promise<void> {
+    element.querySelectorAll<HTMLButtonElement>('.summary').forEach((button) => button.click());
+    await fixture.whenStable();
+  }
+
   /** Alice's balance in the group: positive, she gets money back; negative, she owes. */
   async function renderWith(expenses: Expense[], group = TRIP, aliceBalance = 0) {
     localStorage.setItem('quites.session', JSON.stringify(sessionFor(ALICE)));
@@ -38,7 +46,7 @@ describe('ExpensesPanel', () => {
     });
     httpTesting = TestBed.inject(HttpTestingController);
 
-    const fixture = TestBed.createComponent(ExpensesPanel);
+    fixture = TestBed.createComponent(ExpensesPanel);
     fixture.componentRef.setInput('group', group);
     TestBed.tick();
 
@@ -62,7 +70,7 @@ describe('ExpensesPanel', () => {
     localStorage.clear();
   });
 
-  it('lists expenses with the payer, the total and what each means for the current user', async () => {
+  it('shows each expense closed: what it is and what it means for the current user', async () => {
     const element = await renderWith([
       dinner,
       { ...dinner, id: 'e2', description: 'Groceries', paidByUserId: ALICE.id },
@@ -71,8 +79,8 @@ describe('ExpensesPanel', () => {
 
     const items = element.querySelectorAll('.expense');
     expect(items).toHaveLength(3);
-    expect(items[0].textContent).toContain('Paid by Bob');
-    expect(items[0].textContent).toContain('Total R$90.00');
+    expect(items[0].querySelector('.description')!.textContent).toContain('Dinner');
+    expect(items[0].querySelector('.details')).toBeNull();
     // Bob paid: Alice owes her R$45 share (red).
     expect(items[0].querySelector('.mine.pay')!.textContent).toContain('you owe');
     expect(items[0].querySelector('.mine')!.textContent).toContain('R$45.00');
@@ -80,6 +88,25 @@ describe('ExpensesPanel', () => {
     expect(items[1].querySelector('.mine.receive')!.textContent).toContain('you get back');
     expect(items[1].querySelector('.mine')!.textContent).toContain('R$45.00');
     expect(items[2].querySelector('.mine')!.textContent).toContain('you are not part of it');
+  });
+
+  it('opens an expense to show the date, who paid, the total and each part', async () => {
+    const element = await renderWith([dinner, { ...dinner, id: 'e2', paidByUserId: ALICE.id }]);
+
+    const summary = element.querySelector<HTMLButtonElement>('.summary')!;
+    expect(summary.getAttribute('aria-expanded')).toBe('false');
+    await expandAll(element);
+
+    const [first, second] = [...element.querySelectorAll('.expense')];
+    expect(summary.getAttribute('aria-expanded')).toBe('true');
+    expect(first.querySelector('.meta')!.textContent).toContain('04/11/2026 · Bob paid R$90.00');
+    expect(second.querySelector('.meta')!.textContent).toContain('You paid R$90.00');
+    const shares = [...first.querySelectorAll('.shares li')].map((li) =>
+      [...li.querySelectorAll('span')].map((span) => span.textContent!.trim()).join(' '),
+    );
+    expect(shares).toEqual(['You R$45.00', 'Bob R$45.00']);
+    expect(first.textContent).toContain('Edit');
+    expect(first.textContent).toContain('Delete');
   });
 
   it.each([
@@ -115,6 +142,7 @@ describe('ExpensesPanel', () => {
         shares: [{ userId: BOB.id, amount: 90, value: null }],
       },
     ]);
+    await expandAll(element);
 
     const items = element.querySelectorAll('.expense');
     expect(items[0].textContent).not.toContain('split');

@@ -5,7 +5,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { filter, switchMap } from 'rxjs';
@@ -24,6 +23,7 @@ import {
 } from '../../core/models/api.models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
 import { SettlementDialog, SettlementDialogData } from './settlement-dialog';
+import { Notifier } from '../../shared/notifier';
 
 /**
  * Who is owed, who owes, and the fewest payments that settle the group (computed by the API).
@@ -48,7 +48,7 @@ export class BalancesPanel {
   private readonly settlementsApi = inject(SettlementsApi);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly notifier = inject(Notifier);
   protected readonly language = inject(LanguageService);
 
   readonly group = input.required<Group>();
@@ -155,13 +155,10 @@ export class BalancesPanel {
   private done(key: string): void {
     this.balances.reload();
     this.settlements.reload();
-    this.snackBar.open(this.language.translate(key), undefined, { duration: 3000 });
+    this.notifier.success(this.language.translate(key));
   }
 
   private showError(error: unknown): void {
-    this.snackBar.open(
-      this.language.translate(errorKey(error)),
-      this.language.translate('common.dismiss'),
-    );
+    this.notifier.error(this.language.translate(errorKey(error)));
   }
 }

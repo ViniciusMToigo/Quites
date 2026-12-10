@@ -1,5 +1,6 @@
 using FluentValidation;
 using Quites.Domain.Groups;
+using Quites.Domain.Users;
 
 namespace Quites.Application.Groups;
 
@@ -31,7 +32,8 @@ public sealed class AddMemberRequestValidator : AbstractValidator<AddMemberReque
 {
     public AddMemberRequestValidator()
     {
-        RuleFor(r => r.Email).NotEmpty().EmailAddress();
+        RuleFor(r => r.Email).NotEmpty().EmailAddress().MaximumLength(User.MaxEmailLength);
+        RuleFor(r => r.Name).MaximumLength(User.MaxNameLength);
     }
 }
 

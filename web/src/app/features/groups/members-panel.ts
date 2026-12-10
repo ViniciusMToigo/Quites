@@ -1,21 +1,19 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatDialog } from '@angular/material/dialog';
 import { MatListModule } from '@angular/material/list';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { Observable, filter, switchMap } from 'rxjs';
+import { Observable, filter, map, switchMap } from 'rxjs';
 import { GroupsApi } from '../../core/api/groups-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { errorKey } from '../../core/http/problem-details';
 import { LanguageService } from '../../core/i18n/language';
 import { Group, User } from '../../core/models/api.models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
+import { AddMemberDialog, AddMemberResult } from './add-member-dialog';
+import { Notifier } from '../../shared/notifier';
 
 /**
  * The group's members: anyone adds people by e-mail and can leave; the manager also removes members
@@ -23,35 +21,26 @@ import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
  */
 @Component({
   selector: 'app-members-panel',
-  imports: [
-    ReactiveFormsModule,
-    MatListModule,
-    MatMenuModule,
-    MatIconModule,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule,
-    TranslocoPipe,
-  ],
+  imports: [MatListModule, MatMenuModule, MatIconModule, MatButtonModule, TranslocoPipe],
   template: `
-    <form class="add-form" [formGroup]="form" (ngSubmit)="add()">
-      <mat-form-field subscriptSizing="dynamic">
-        <mat-label>{{ 'members.addLabel' | transloco }}</mat-label>
-        <input matInput type="email" formControlName="email" placeholder="bob@quites.dev" />
-        @if (email.touched && email.invalid) {
-          <mat-error>{{ 'common.invalidEmail' | transloco }}</mat-error>
-        }
-        @if (error(); as key) {
-          <mat-hint class="hint-error">{{ key | transloco }}</mat-hint>
-        } @else {
-          <mat-hint>{{ 'members.hint' | transloco }}</mat-hint>
-        }
-      </mat-form-field>
-      <button mat-flat-button type="submit" [disabled]="adding()">
+    <!-- Same pattern as the expenses tab: a labelled button on wide screens, a round "+" on phones. -->
+    <div class="toolbar">
+      <p class="hint">{{ 'members.hint' | transloco }}</p>
+      <button mat-flat-button class="add-wide" type="button" [disabled]="adding()" (click)="add()">
         <mat-icon>person_add</mat-icon>
         {{ 'members.add' | transloco }}
       </button>
-    </form>
+      <button
+        mat-mini-fab
+        class="add-compact"
+        type="button"
+        [disabled]="adding()"
+        (click)="add()"
+        [attr.aria-label]="'members.add' | transloco"
+      >
+        <mat-icon>person_add</mat-icon>
+      </button>
+    </div>
 
     <mat-list>
       @for (member of group().members; track member.id) {
@@ -64,6 +53,9 @@ import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
             }
             @if (member.id === group().ownerUserId) {
               <span class="badge">{{ 'members.manager' | transloco }}</span>
+            }
+            @if (member.emailConfirmed === false) {
+              <span class="badge pending">{{ 'members.notVerified' | transloco }}</span>
             }
           </span>
           <span matListItemLine>{{ member.email }}</span>
@@ -108,26 +100,35 @@ import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
       display: block;
       padding-top: 16px;
     }
-    .add-form {
+    .toolbar {
       display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
+      align-items: center;
+      justify-content: space-between;
       gap: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 8px;
     }
-    .add-form mat-form-field {
-      flex: 1;
-      min-width: 220px;
-    }
-    .add-form button {
-      height: 56px;
-    }
-    .hint-error {
-      color: var(--mat-sys-error);
-    }
-    .you {
-      margin-left: 4px;
+    .hint {
+      margin: 0;
       color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-small);
+    }
+    .add-wide,
+    .add-compact {
+      flex-shrink: 0;
+    }
+    .add-compact {
+      --mat-fab-small-container-color: var(--mat-sys-primary);
+      --mat-fab-small-foreground-color: var(--mat-sys-on-primary);
+      --mat-fab-small-state-layer-color: var(--mat-sys-on-primary);
+      display: none;
+    }
+    @media (max-width: 599px) {
+      .add-wide {
+        display: none;
+      }
+      .add-compact {
+        display: inline-flex;
+      }
     }
     .badge {
       margin-left: 8px;
@@ -137,13 +138,18 @@ import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
       color: var(--mat-sys-on-secondary-container);
       font: var(--mat-sys-label-small);
     }
+    /* Amber: waiting for the person to sign up. */
+    .badge.pending {
+      background: #fdecc8;
+      color: #6b4500;
+    }
   `,
 })
 export class MembersPanel {
   private readonly groupsApi = inject(GroupsApi);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly notifier = inject(Notifier);
   private readonly language = inject(LanguageService);
 
   readonly group = input.required<Group>();
@@ -158,42 +164,44 @@ export class MembersPanel {
   protected readonly isManager = computed(() => this.group().ownerUserId === this.me());
 
   protected readonly adding = signal(false);
-  /** Translation key of the error to show, so it follows language changes. */
-  protected readonly error = signal<string | null>(null);
-  protected readonly form = new FormGroup({
-    email: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.email],
-    }),
-  });
-  protected readonly email = this.form.controls.email;
 
+  /** Asks for the e-mail; people without an account are invited by e-mail. */
   protected add(): void {
-    if (this.email.invalid) {
-      this.email.markAsTouched();
-      return;
-    }
-
-    this.adding.set(true);
-    this.error.set(null);
-
-    this.groupsApi.addMember(this.group().id, this.email.value.trim()).subscribe({
-      next: (group) => {
-        this.groupChange.emit(group);
-        this.email.reset();
-        this.adding.set(false);
-        this.snackBar.open(this.language.translate('members.added'), undefined, {
-          duration: 3000,
-        });
-      },
-      error: (error: unknown) => {
-        // 404: no account uses this email. 400: the domain rejected it (already a member).
-        this.error.set(
-          errorKey(error, { 404: 'members.userNotFound', 400: 'members.alreadyMember' }),
-        );
-        this.adding.set(false);
-      },
-    });
+    this.dialog
+      .open<AddMemberDialog, void, AddMemberResult>(AddMemberDialog)
+      .afterClosed()
+      .pipe(
+        filter(
+          (result): result is AddMemberResult => typeof result === 'object' && result !== null,
+        ),
+        switchMap((result) => {
+          this.adding.set(true);
+          return this.groupsApi
+            .addMember(this.group().id, result.email, result.name)
+            .pipe(map((group) => ({ group, email: result.email.toLowerCase() })));
+        }),
+      )
+      .subscribe({
+        next: ({ group, email }) => {
+          this.adding.set(false);
+          this.groupChange.emit(group);
+          const added = group.members.find((member) => member.email === email);
+          if (added?.emailConfirmed === false) {
+            this.notifier.success(this.language.translate('members.invited', { email }));
+          } else {
+            this.notify('members.added');
+          }
+        },
+        error: (error: unknown) => {
+          this.adding.set(false);
+          // 400: already in the group. 404: in a demo copy, only its own people can be added.
+          this.notifier.error(
+            this.language.translate(
+              errorKey(error, { 400: 'members.alreadyMember', 404: 'members.userNotFound' }),
+            ),
+          );
+        },
+      });
   }
 
   protected leave(): void {
@@ -264,14 +272,13 @@ export class MembersPanel {
   }
 
   private notify(key: string): void {
-    this.snackBar.open(this.language.translate(key), undefined, { duration: 3000 });
+    this.notifier.success(this.language.translate(key));
   }
 
   /** 409: the person still owes or is owed money. */
   private showError(error: unknown, conflictKey?: string): void {
-    this.snackBar.open(
+    this.notifier.error(
       this.language.translate(errorKey(error, conflictKey ? { 409: conflictKey } : {})),
-      this.language.translate('common.dismiss'),
     );
   }
 }

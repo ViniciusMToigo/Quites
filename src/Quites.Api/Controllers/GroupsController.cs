@@ -55,13 +55,17 @@ public sealed class GroupsController(IGroupService groups) : ApiControllerBase
         return NoContent();
     }
 
-    /// <summary>Adds a registered user to the group by e-mail. Any member can do this.</summary>
+    /// <summary>
+    /// Adds someone to the group by e-mail. Any member can do this. If the e-mail has no account yet, the
+    /// person is invited: added as not confirmed and e-mailed a link to sign up (in the Accept-Language language).
+    /// </summary>
     [HttpPost("{groupId:guid}/members")]
     [ProducesResponseType<GroupDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<GroupDto>> AddMember(Guid groupId, AddMemberRequest request, CancellationToken cancellationToken) =>
-        Ok(await groups.AddMemberAsync(CurrentUserId, groupId, request, cancellationToken));
+        Ok(await groups.AddMemberAsync(
+            CurrentUserId, groupId, request, Request.Headers.AcceptLanguage.FirstOrDefault(), cancellationToken));
 
     /// <summary>
     /// Removes a member. With the current user's own id, they leave the group; only the manager can

@@ -86,15 +86,19 @@ public class GroupsEndpointsTests(QuitesApiFactory factory)
     }
 
     [Fact]
-    public async Task AddMember_WithUnknownEmail_Returns404()
+    public async Task AddMember_WithAnEmailWithoutAccount_InvitesThemAsNotConfirmed()
     {
         var alice = await factory.CreateUserAsync("Alice");
         var group = await alice.CreateGroupAsync("House");
+        var email = $"ghost-{Guid.NewGuid():N}@test.dev";
 
         var response = await alice.Client.PostAsJsonAsync(
-            $"/api/groups/{group.Id}/members", new AddMemberRequest("ghost@test.dev"));
+            $"/api/groups/{group.Id}/members", new AddMemberRequest(email, "Gaspar"));
 
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var invited = (await response.Content.ReadFromJsonAsync<GroupDto>())!.Members.Single(m => m.Email == email);
+        invited.Name.Should().Be("Gaspar");
+        invited.EmailConfirmed.Should().BeFalse();
     }
 
     [Fact]

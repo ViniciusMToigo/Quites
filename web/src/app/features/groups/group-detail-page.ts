@@ -6,7 +6,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
@@ -23,6 +22,7 @@ import { CurrencyDialog, CurrencyDialogData } from './currency-dialog';
 import { BalancesPanel } from '../balances/balances-panel';
 import { ExpensesPanel } from '../expenses/expenses-panel';
 import { MembersPanel } from './members-panel';
+import { Notifier } from '../../shared/notifier';
 
 /** One group: its expenses, balances and members, in tabs. */
 @Component({
@@ -47,7 +47,7 @@ export class GroupDetailPage {
   private readonly groupsApi = inject(GroupsApi);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly notifier = inject(Notifier);
   private readonly router = inject(Router);
   private readonly language = inject(LanguageService);
 
@@ -119,9 +119,8 @@ export class GroupDetailPage {
           this.notify('group.currencyChanged');
         },
         error: (error: unknown) =>
-          this.snackBar.open(
+          this.notifier.error(
             this.language.translate(errorKey(error, { 409: 'group.currencyLocked' })),
-            this.language.translate('common.dismiss'),
           ),
       });
   }
@@ -150,13 +149,10 @@ export class GroupDetailPage {
   }
 
   private notify(key: string): void {
-    this.snackBar.open(this.language.translate(key), undefined, { duration: 3000 });
+    this.notifier.success(this.language.translate(key));
   }
 
   private showError(error: unknown): void {
-    this.snackBar.open(
-      this.language.translate(errorKey(error)),
-      this.language.translate('common.dismiss'),
-    );
+    this.notifier.error(this.language.translate(errorKey(error)));
   }
 }

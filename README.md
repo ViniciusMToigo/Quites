@@ -43,7 +43,7 @@ It was built as a technical exercise: a .NET 8 backend following **Clean Archite
 **Acceptance criteria**
 
 1. I can create an account (confirming my e-mail with a 6-digit code sent to it), log in, reset a forgotten password with a code, and only see the groups I belong to.
-2. I can create a group, choose its currency (real, dollar, euro, yen…) and add other registered users to it by e-mail. Expenses can only be added once the currency is chosen.
+2. I can create a group, choose its currency (real, dollar, euro, yen…) and add people to it by e-mail; someone without an account gets an invitation and is already in the group, with their expenses waiting, when they sign up. Expenses can only be added once the currency is chosen.
 3. I can create, list, edit and delete the group's expenses (description, amount, date, who paid).
 4. I choose who takes part in each expense and how it is split: equally, by amounts, by percentage or by shares (a couple 2, a single person 1). Leftover cents (or whole units, in a currency without cents such as the yen) are distributed deterministically, so the shares always add up to the exact amount.
 5. Anyone can leave a group, and its manager can remove members, but only with a zero balance (debts are paid first). The manager can hand the group over to another member; if the manager leaves, the member who joined first takes over.
@@ -403,7 +403,7 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 | GET | `/api/groups/{groupId}` | 200 | members only, otherwise 404 |
 | PUT | `/api/groups/{groupId}` | 200 | `{ name, currency? }`: rename or set the currency, **manager only** (403 for other members); the currency only changes while there are no expenses or payments (409) |
 | DELETE | `/api/groups/{groupId}` | 204 | **manager only**, deletes its expenses too |
-| POST | `/api/groups/{groupId}/members` | 200 | add a registered user by e-mail |
+| POST | `/api/groups/{groupId}/members` | 200 | `{ email, name? }`: add someone by e-mail. Without an account, they are invited: added as not confirmed (`emailConfirmed: false`) and e-mailed a link to sign up; signing up with that e-mail turns it into their account |
 | DELETE | `/api/groups/{groupId}/members/{userId}` | 204 | leave (own id) or remove someone (**manager only**, 403); the person's balance must be zero (409). The last member leaving deletes the group |
 | PUT | `/api/groups/{groupId}/owner` | 200 | `{ userId }`: hand the group over to another member, **manager only** |
 | GET | `/api/groups/{groupId}/expenses` | 200 | newest first |
@@ -424,19 +424,19 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 ## Tests
 
 ```bash
-dotnet test                       # backend: 356 tests (Docker must be running)
-cd web && npm test                # frontend: 99 tests (watch mode)
+dotnet test                       # backend: 362 tests (Docker must be running)
+cd web && npm test                # frontend: 102 tests (watch mode)
 cd web && npm run test:ci         # frontend, single run
 ```
 
 | Project | Kind | What it covers |
 |---|---|---|
-| `Quites.Domain.Tests` (132) | unit | splitting to the cent (equal, amounts, percentages, shares), balances, debt simplification, entity invariants |
-| `Quites.Application.Tests` (135) | unit, NSubstitute fakes | use cases, authorization rules (who manages, leaving with a zero balance), e-mail codes (expiry, attempts, cooldown), validators |
+| `Quites.Domain.Tests` (133) | unit | splitting to the cent (equal, amounts, percentages, shares), balances, debt simplification, entity invariants |
+| `Quites.Application.Tests` (140) | unit, NSubstitute fakes | use cases, authorization rules (who manages, leaving with a zero balance), e-mail codes (expiry, attempts, cooldown), validators |
 | `Quites.Infrastructure.Tests` (38) | integration, **real PostgreSQL via Testcontainers** | mappings, repositories, cascades, unique e-mail, demo copies (create, delete, clean up); PBKDF2, JWT and Brevo sender unit tests |
 | `Quites.Auth.Api.Tests` (17) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | status codes, ProblemDetails, tokens, e-mail confirmation and password reset (with a fake e-mail sender), login rate limit |
 | `Quites.Api.Tests` (34) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, production startup |
-| `web` (99) | unit, Vitest | auth service, session storage, interceptor, guards, API clients, i18n, split preview, pages and dialogs |
+| `web` (102) | unit, Vitest | auth service, session storage, interceptor, guards, API clients, i18n, split preview, pages and dialogs |
 
 **TDD.** Every backend layer was written test-first. The git history shows each step as a `test:` commit (failing tests and stubs) followed by a `feat:` commit (implementation).
 

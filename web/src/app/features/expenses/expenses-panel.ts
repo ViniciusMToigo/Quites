@@ -1,11 +1,10 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Observable, filter, switchMap } from 'rxjs';
@@ -17,6 +16,7 @@ import { MoneyPipe } from '../../core/i18n/money.pipe';
 import { Expense, ExpenseRequest, Group } from '../../core/models/api.models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
 import { ExpenseDialog, ExpenseDialogData } from './expense-dialog';
+import { Notifier } from '../../shared/notifier';
 
 /** The group's expenses: list, add, edit and delete. */
 @Component({
@@ -37,7 +37,7 @@ export class ExpensesPanel {
   private readonly expensesApi = inject(ExpensesApi);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly notifier = inject(Notifier);
   protected readonly language = inject(LanguageService);
 
   readonly group = input.required<Group>();
@@ -74,11 +74,41 @@ export class ExpensesPanel {
 
   protected readonly errorKey = errorKey;
 
-  protected payerName(expense: Expense): string {
-    return (
-      this.memberNames().get(expense.paidByUserId) ??
-      this.language.translate('expenses.formerMember')
-    );
+  protected readonly me = computed(() => this.auth.currentUser()?.id);
+
+  /** Ids of the expenses opened to show their details. */
+  private readonly expanded = signal<ReadonlySet<string>>(new Set());
+
+  protected isExpanded(expense: Expense): boolean {
+    return this.expanded().has(expense.id);
+  }
+
+  protected toggle(expense: Expense): void {
+    this.expanded.update((open) => {
+      const next = new Set(open);
+      if (!next.delete(expense.id)) {
+        next.add(expense.id);
+      }
+      return next;
+    });
+  }
+
+  /** "You" for the current user, the member's name, or "Former member". */
+  protected nameOf(userId: string): string {
+    if (userId === this.me()) {
+      return this.language.translate('expenses.you');
+    }
+    return this.memberNames().get(userId) ?? this.language.translate('expenses.formerMember');
+  }
+
+  /** "Bob paid R$ 300.00", or "You paid R$ 300.00". */
+  protected paidLine(expense: Expense, amount: string): string {
+    return expense.paidByUserId === this.me()
+      ? this.language.translate('expenses.youPaid', { amount })
+      : this.language.translate('expenses.paid', {
+          name: this.nameOf(expense.paidByUserId),
+          amount,
+        });
   }
 
   /**
@@ -185,13 +215,10 @@ export class ExpensesPanel {
   private done(key: string): void {
     this.expenses.reload();
     this.balances.reload();
-    this.snackBar.open(this.language.translate(key), undefined, { duration: 3000 });
+    this.notifier.success(this.language.translate(key));
   }
 
   private showError(error: unknown): void {
-    this.snackBar.open(
-      this.language.translate(errorKey(error)),
-      this.language.translate('common.dismiss'),
-    );
+    this.notifier.error(this.language.translate(errorKey(error)));
   }
 }

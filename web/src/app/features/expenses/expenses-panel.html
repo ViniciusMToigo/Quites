@@ -64,26 +64,19 @@
   } @else if (expenses.value().length > 0) {
     <ul class="expense-list">
       @for (expense of expenses.value(); track expense.id) {
-        <li class="expense">
-          <div class="info">
+        @let open = isExpanded(expense);
+        @let net = myNet(expense);
+        <li class="expense" [class.open]="open">
+          <!-- Closed: only what it is and what it means for you. Tap to see the rest. -->
+          <button
+            type="button"
+            class="summary"
+            [attr.aria-expanded]="open"
+            [attr.aria-controls]="'expense-' + expense.id"
+            (click)="toggle(expense)"
+          >
             <span class="description">{{ expense.description }}</span>
-            <span class="meta">
-              {{
-                'expenses.totalOf'
-                  | transloco: { amount: (expense.amount | money: group().currency) }
-              }}
-            </span>
-            <span class="meta">
-              {{ expense.date | date: 'mediumDate' : undefined : language.locale() }} ·
-              {{ 'expenses.paidBy' | transloco: { name: payerName(expense) } }}
-              @if (splitLabel(expense); as label) {
-                · {{ label.key | transloco: { count: label.count } }}
-              }
-            </span>
-          </div>
-          <div class="side">
-            @let net = myNet(expense);
-            <div
+            <span
               class="mine"
               [class.receive]="net !== null && net > 0"
               [class.pay]="net !== null && net < 0"
@@ -99,32 +92,39 @@
               } @else {
                 <span class="label">{{ 'expenses.mine.even' | transloco }}</span>
               }
+            </span>
+            <mat-icon class="chevron" aria-hidden="true">expand_more</mat-icon>
+          </button>
+
+          @if (open) {
+            <div class="details" [id]="'expense-' + expense.id">
+              <p class="meta">
+                {{ expense.date | date: 'dd/MM/yyyy' }} ·
+                {{ paidLine(expense, expense.amount | money: group().currency) }}
+                @if (splitLabel(expense); as label) {
+                  · {{ label.key | transloco: { count: label.count } }}
+                }
+              </p>
+              <ul class="shares">
+                @for (share of expense.shares; track share.userId) {
+                  <li [class.me]="share.userId === me()">
+                    <span>{{ nameOf(share.userId) }}</span>
+                    <span>{{ share.amount | money: group().currency }}</span>
+                  </li>
+                }
+              </ul>
+              <div class="actions">
+                <button mat-button type="button" (click)="edit(expense)">
+                  <mat-icon>edit</mat-icon>
+                  {{ 'expenses.edit' | transloco }}
+                </button>
+                <button mat-button type="button" class="delete" (click)="remove(expense)">
+                  <mat-icon>delete</mat-icon>
+                  {{ 'common.delete' | transloco }}
+                </button>
+              </div>
             </div>
-            <div class="actions">
-              <button
-                mat-icon-button
-                type="button"
-                (click)="edit(expense)"
-                [matTooltip]="'expenses.edit' | transloco"
-                [attr.aria-label]="
-                  'expenses.editNamed' | transloco: { description: expense.description }
-                "
-              >
-                <mat-icon>edit</mat-icon>
-              </button>
-              <button
-                mat-icon-button
-                type="button"
-                (click)="remove(expense)"
-                [matTooltip]="'common.delete' | transloco"
-                [attr.aria-label]="
-                  'expenses.deleteNamed' | transloco: { description: expense.description }
-                "
-              >
-                <mat-icon>delete</mat-icon>
-              </button>
-            </div>
-          </div>
+          }
         </li>
       }
     </ul>

@@ -5,13 +5,13 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AuthService } from '../../core/auth/auth.service';
 import { errorKey } from '../../core/http/problem-details';
 import { LanguageService } from '../../core/i18n/language';
 import { ResendCooldown } from './resend-cooldown';
+import { Notifier } from '../../shared/notifier';
 
 /** After signing up (or logging in before confirming): type the 6-digit code sent to the e-mail. */
 @Component({
@@ -32,7 +32,7 @@ import { ResendCooldown } from './resend-cooldown';
 export class VerifyEmailPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly notifier = inject(Notifier);
   private readonly language = inject(LanguageService);
 
   /** Bound from the query string (?email=...) by withComponentInputBinding. */
@@ -76,10 +76,7 @@ export class VerifyEmailPage implements OnInit {
   protected resend(): void {
     this.cooldown.start();
     this.auth.resendVerification(this.email()).subscribe({
-      next: () =>
-        this.snackBar.open(this.language.translate('auth.code.sentAgain'), undefined, {
-          duration: 3000,
-        }),
+      next: () => this.notifier.success(this.language.translate('auth.code.sentAgain')),
       error: (error: unknown) => this.error.set(errorKey(error, { 503: 'auth.code.notSent' })),
     });
   }

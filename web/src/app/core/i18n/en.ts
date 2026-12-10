@@ -123,8 +123,7 @@ export const en = {
     },
   },
   members: {
-    addLabel: 'Add a member by email',
-    hint: 'The person needs a Quites account first.',
+    hint: 'Anyone without an account gets an invitation by email.',
     add: 'Add',
     added: 'Member added.',
     manager: 'manager',
@@ -148,8 +147,13 @@ export const en = {
     makeManagerMessage:
       'They will be able to rename the group, change its currency, remove members and delete it. You won’t.',
     managerChanged: 'Manager changed.',
-    userNotFound: 'No Quites account uses this email.',
+    userNotFound: 'In the demo you can only add the demo’s people.',
     alreadyMember: 'This person is already in the group.',
+    addTitle: 'Add member',
+    nameLabel: 'Name (optional)',
+    nameHint: 'Used if the person doesn’t have an account yet.',
+    notVerified: 'not verified',
+    invited: 'Invitation sent to {{ email }}.',
   },
   expenses: {
     balance: {
@@ -163,14 +167,15 @@ export const en = {
       even: 'nothing to settle',
       none: 'you are not part of it',
     },
-    totalOf: 'Total {{ amount }}',
     add: 'Add expense',
     loading: 'Loading expenses',
     empty: 'No expenses yet. Add the first one!',
     needsCurrency: 'Choose the group’s currency to start adding expenses.',
     needsCurrencyMember:
       'The group’s manager needs to choose its currency before expenses can be added.',
-    paidBy: 'Paid by {{ name }}',
+    paid: '{{ name }} paid {{ amount }}',
+    youPaid: 'You paid {{ amount }}',
+    you: 'You',
     formerMember: 'Former member',
     splitBy: {
       Some: 'split among {{ count }}',
@@ -205,8 +210,6 @@ export const en = {
       percentOver: '{{ value }}% over 100%.',
     },
     edit: 'Edit',
-    editNamed: 'Edit {{ description }}',
-    deleteNamed: 'Delete {{ description }}',
     added: 'Expense added.',
     updated: 'Expense updated.',
     deleted: 'Expense deleted.',

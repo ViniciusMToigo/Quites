@@ -71,6 +71,22 @@ services:
         value: https://quites-web.onrender.com
       - key: Database__MigrateOnStartup
         value: "true"
+      # Adding someone without an account e-mails them an invitation, through the same Brevo account.
+      - key: Email__BrevoApiKey
+        fromService:
+          type: web
+          name: quites-auth
+          envVarKey: Email__BrevoApiKey
+      - key: Email__FromAddress
+        fromService:
+          type: web
+          name: quites-auth
+          envVarKey: Email__FromAddress
+      - key: Email__FromName
+        value: Quites
+      # Links in the invitations point here.
+      - key: App__WebUrl
+        value: https://quites-web.onrender.com
       - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
         value: "true"
 
