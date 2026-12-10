@@ -41,20 +41,28 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Applies pending migrations and, optionally, seeds demo data. Meant for development and demos;
-    /// in production, migrations would run as a separate, reviewed deployment step.
+    /// Applies pending migrations and, optionally, seeds demo data, or puts it back as documented
+    /// (<paramref name="resetDemoData"/>, for a public demo).
     /// </summary>
     public static async Task InitializeDatabaseAsync(
-        this IServiceProvider services, bool seedDemoData, CancellationToken cancellationToken = default)
+        this IServiceProvider services,
+        bool seedDemoData,
+        bool resetDemoData = false,
+        CancellationToken cancellationToken = default)
     {
         await using var scope = services.CreateAsyncScope();
 
         var db = scope.ServiceProvider.GetRequiredService<RachaDbContext>();
         await db.Database.MigrateAsync(cancellationToken);
 
-        if (seedDemoData)
+        var seeder = scope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
+        if (resetDemoData)
         {
-            await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>().SeedAsync(cancellationToken);
+            await seeder.ResetAsync(cancellationToken);
+        }
+        else if (seedDemoData)
+        {
+            await seeder.SeedAsync(cancellationToken);
         }
     }
 }

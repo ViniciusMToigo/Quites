@@ -1,5 +1,6 @@
 using Racha.Application;
 using Racha.Infrastructure;
+using Racha.Infrastructure.Persistence;
 using Racha.Web.Common;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -7,6 +8,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddRachaWebApi(builder.Configuration, "Racha API");
+
+// The public demo account: its data is put back on startup and then once a day.
+var resetDemoData = builder.Configuration.GetValue("Database:ResetDemoData", defaultValue: false);
+if (resetDemoData)
+{
+    builder.Services.AddHostedService<DemoDataResetService>();
+}
 
 var app = builder.Build();
 
@@ -17,7 +25,8 @@ var database = app.Configuration.GetSection("Database");
 if (database.GetValue("MigrateOnStartup", defaultValue: app.Environment.IsDevelopment()))
 {
     await app.Services.InitializeDatabaseAsync(
-        seedDemoData: database.GetValue("SeedDemoData", defaultValue: app.Environment.IsDevelopment()));
+        seedDemoData: database.GetValue("SeedDemoData", defaultValue: app.Environment.IsDevelopment()),
+        resetDemoData: resetDemoData);
 }
 
 app.UseRachaWebApi();

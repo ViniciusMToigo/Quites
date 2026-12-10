@@ -25,6 +25,7 @@ export const es: Translation = {
     forbidden: 'No tienes permiso para hacer esto.',
     notFound: 'No se encontró. Puede que se haya eliminado.',
     conflict: 'Esto entra en conflicto con datos existentes.',
+    tooManyRequests: 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.',
     unexpected: 'Algo salió mal. Inténtalo de nuevo.',
     invalidField: 'Revisa este campo.',
   },

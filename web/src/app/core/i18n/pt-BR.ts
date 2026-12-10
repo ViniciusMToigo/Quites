@@ -25,6 +25,7 @@ export const ptBR: Translation = {
     forbidden: 'Você não tem permissão para fazer isso.',
     notFound: 'Não foi encontrado. Pode ter sido excluído.',
     conflict: 'Isso entra em conflito com dados existentes.',
+    tooManyRequests: 'Muitas tentativas. Aguarde um minuto e tente de novo.',
     unexpected: 'Algo deu errado. Tente de novo.',
     invalidField: 'Confira este campo.',
   },

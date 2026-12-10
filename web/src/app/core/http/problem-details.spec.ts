@@ -8,6 +8,7 @@ describe('problem-details', () => {
   it('picks a generic message by HTTP status', () => {
     expect(errorKey(httpError(403))).toBe('errors.forbidden');
     expect(errorKey(httpError(404))).toBe('errors.notFound');
+    expect(errorKey(httpError(429))).toBe('errors.tooManyRequests');
   });
 
   it('lets the screen say what a status means there', () => {

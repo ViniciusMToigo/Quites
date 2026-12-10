@@ -30,6 +30,9 @@ services:
       # Added to the origins in appsettings.json (local web, Android and iOS app).
       - key: Cors__AllowedOrigins__3
         value: https://racha-web.onrender.com
+      # Trust Render's proxy headers, so the login rate limit sees each client's real IP.
+      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+        value: "true"
 
   # Groups, expenses and balances. Applies the database migrations on startup.
   - type: web
@@ -60,8 +63,13 @@ services:
         value: https://racha-web.onrender.com
       - key: Database__MigrateOnStartup
         value: "true"
-      # The demo account shown on the login page.
+      # The demo account shown on the login page. Its password is public, so its data is put back
+      # on every startup (after each sleep, on the free plan) and once a day.
       - key: Database__SeedDemoData
+        value: "true"
+      - key: Database__ResetDemoData
+        value: "true"
+      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
         value: "true"
 
   # The Angular app, served from Render's CDN.

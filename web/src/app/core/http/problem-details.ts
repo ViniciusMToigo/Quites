@@ -10,6 +10,7 @@ const DEFAULT_KEYS: ErrorKeys = {
   403: 'errors.forbidden',
   404: 'errors.notFound',
   409: 'errors.conflict',
+  429: 'errors.tooManyRequests',
 };
 
 /**

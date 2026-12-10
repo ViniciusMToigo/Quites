@@ -28,6 +28,7 @@ export const en = {
     forbidden: "You're not allowed to do this.",
     notFound: 'It was not found. It may have been deleted.',
     conflict: 'This conflicts with existing data.',
+    tooManyRequests: 'Too many attempts. Wait a minute and try again.',
     unexpected: 'Something went wrong. Please try again.',
     invalidField: 'Check this field.',
   },

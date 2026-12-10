@@ -31,6 +31,8 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifet
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Racha", _database.GetConnectionString());
+        // Tests share one client IP; the limit itself is tested in RateLimitingTests.
+        builder.UseSetting("RateLimiting:Auth:PermitLimit", "1000");
     }
 }
 

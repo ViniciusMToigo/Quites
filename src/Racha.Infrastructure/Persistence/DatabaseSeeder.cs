@@ -24,6 +24,8 @@ public static class DemoData
 /// </remarks>
 public sealed class DatabaseSeeder(RachaDbContext db, IPasswordHasher passwordHasher, TimeProvider timeProvider)
 {
+    private static readonly string[] DemoEmails = [DemoData.AliceEmail, DemoData.BobEmail, DemoData.CarolEmail];
+
     public async Task SeedAsync(CancellationToken cancellationToken)
     {
         // Checks for the demo user rather than "any user", so it also works on a database that already has data.
@@ -38,6 +40,37 @@ public sealed class DatabaseSeeder(RachaDbContext db, IPasswordHasher passwordHa
         var bob = User.Create("Bob", DemoData.BobEmail, passwordHash);
         var carol = User.Create("Carol", DemoData.CarolEmail, passwordHash);
 
+        db.Users.AddRange(alice, bob, carol);
+        AddDemoGroups(alice, bob, carol);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Puts the demo account back as documented. The demo password is public, so anyone can change
+    /// its data: every group a demo user created is deleted (with its expenses) and recreated.
+    /// Groups created by real users are left alone, even if a demo user is a member.
+    /// </summary>
+    public async Task ResetAsync(CancellationToken cancellationToken)
+    {
+        var demoUsers = await db.Users
+            .Where(u => DemoEmails.Contains(u.Email))
+            .ToDictionaryAsync(u => u.Email, cancellationToken);
+        if (demoUsers.Count < DemoEmails.Length)
+        {
+            await SeedAsync(cancellationToken);
+            return;
+        }
+
+        var demoUserIds = demoUsers.Values.Select(u => u.Id).ToList();
+        // Expenses and memberships go with the group (ON DELETE CASCADE).
+        await db.Groups.Where(g => demoUserIds.Contains(g.CreatedByUserId)).ExecuteDeleteAsync(cancellationToken);
+
+        AddDemoGroups(demoUsers[DemoData.AliceEmail], demoUsers[DemoData.BobEmail], demoUsers[DemoData.CarolEmail]);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private void AddDemoGroups(User alice, User bob, User carol)
+    {
         var trip = Group.Create(DemoData.TripGroupName, alice.Id);
         trip.AddMember(bob.Id);
         trip.AddMember(carol.Id);
@@ -47,7 +80,6 @@ public sealed class DatabaseSeeder(RachaDbContext db, IPasswordHasher passwordHa
 
         var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
 
-        db.Users.AddRange(alice, bob, carol);
         db.Groups.AddRange(trip, apartment);
         db.Expenses.AddRange(
             Expense.Create(trip, "Airbnb (3 nights)", 1200.00m, today.AddDays(-10), alice.Id),
@@ -56,7 +88,5 @@ public sealed class DatabaseSeeder(RachaDbContext db, IPasswordHasher passwordHa
             Expense.Create(trip, "Groceries", 213.37m, today.AddDays(-7), alice.Id),
             Expense.Create(apartment, "Internet bill", 120.00m, today.AddDays(-3), bob.Id),
             Expense.Create(apartment, "Cleaning supplies", 57.90m, today.AddDays(-1), alice.Id));
-
-        await db.SaveChangesAsync(cancellationToken);
     }
 }
