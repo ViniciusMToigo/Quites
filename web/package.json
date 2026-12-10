@@ -13,6 +13,7 @@
     "format:check": "prettier --check \"src/**/*.{ts,html,scss}\"",
     "cap:sync": "ng build && cap sync",
     "cap:android": "ng build && cap sync android && cap open android",
+    "cap:android:local": "ng build --configuration development && cap sync android && cap open android",
     "cap:live": "cap run android --forwardPorts 4200:4200 --url http://localhost:4200"
   },
   "private": true,

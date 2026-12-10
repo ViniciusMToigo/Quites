@@ -10,6 +10,7 @@ import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { SessionStorage } from './core/auth/session-storage';
+import { wakeUpApis } from './core/http/wake-up-apis';
 import { provideI18n } from './core/i18n/language';
 
 export const appConfig: ApplicationConfig = {
@@ -23,6 +24,8 @@ export const appConfig: ApplicationConfig = {
     // In the mobile app the session lives in the device's secure storage, which is asynchronous:
     // read it before the first navigation, so the route guards already know who is logged in.
     provideAppInitializer(() => inject(SessionStorage).hydrate()),
+    // Not awaited: starts waking the hosted APIs while the first screen loads.
+    provideAppInitializer(wakeUpApis),
     // index.html loads the "Material Symbols Outlined" icon font.
     provideAppInitializer(() => {
       inject(MatIconRegistry).setDefaultFontSetClass('material-symbols-outlined');

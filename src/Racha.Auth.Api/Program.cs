@@ -13,11 +13,7 @@ var app = builder.Build();
 app.UseRachaWebApi();
 
 app.MapControllers();
-
-// Public endpoint: everything else requires a token (fallback policy).
-app.MapGet("/api/health", () => TypedResults.Ok(new { Status = "Healthy" }))
-    .AllowAnonymous()
-    .WithTags("Health");
+app.MapHealthEndpoint();
 
 await app.RunAsync();
 

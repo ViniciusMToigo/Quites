@@ -1,0 +1,83 @@
+# Render Blueprint: the two APIs and the web app, on Render's free plan.
+# Create it at https://dashboard.render.com > New > Blueprint, pointing at this repository.
+# The database is not here: it is a free PostgreSQL on Neon (see "Deploy" in the README).
+#
+# Free web services sleep after 15 minutes without requests; the next request wakes them up
+# in about a minute.
+
+services:
+  # Issues JWTs. Owns the secrets; the Expenses API copies them from here.
+  - type: web
+    name: racha-auth
+    runtime: docker
+    plan: free
+    region: ohio
+    dockerfilePath: ./src/Racha.Auth.Api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    buildFilter:
+      paths: [src/**, global.json, Directory.Build.props]
+    envVars:
+      - key: PORT
+        value: "8080"
+      # Neon connection string, asked for when the Blueprint is created. Npgsql format:
+      # Host=...;Database=...;Username=...;Password=...;SSL Mode=Require
+      - key: ConnectionStrings__Racha
+        sync: false
+      # Random 256-bit key, generated once by Render.
+      - key: Jwt__SigningKey
+        generateValue: true
+      # Added to the origins in appsettings.json (local web, Android and iOS app).
+      - key: Cors__AllowedOrigins__3
+        value: https://racha-web.onrender.com
+
+  # Groups, expenses and balances. Applies the database migrations on startup.
+  - type: web
+    name: racha-api
+    runtime: docker
+    plan: free
+    region: ohio
+    dockerfilePath: ./src/Racha.Api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    buildFilter:
+      paths: [src/**, global.json, Directory.Build.props]
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: ConnectionStrings__Racha
+        fromService:
+          type: web
+          name: racha-auth
+          envVarKey: ConnectionStrings__Racha
+      # Must be the key the Auth API signs with.
+      - key: Jwt__SigningKey
+        fromService:
+          type: web
+          name: racha-auth
+          envVarKey: Jwt__SigningKey
+      - key: Cors__AllowedOrigins__3
+        value: https://racha-web.onrender.com
+      - key: Database__MigrateOnStartup
+        value: "true"
+      # The demo account shown on the login page.
+      - key: Database__SeedDemoData
+        value: "true"
+
+  # The Angular app, served from Render's CDN.
+  - type: web
+    name: racha-web
+    runtime: static
+    rootDir: web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist/web/browser
+    buildFilter:
+      paths: [web/src/**, web/public/**, web/package.json, web/package-lock.json, web/angular.json]
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+    # Angular routes (/groups/...) are handled in the browser.
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

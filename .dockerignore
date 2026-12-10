@@ -1,0 +1,12 @@
+# Only src/, global.json and Directory.Build.props go into the API images.
+**/bin/
+**/obj/
+.git/
+.github/
+.idea/
+.vs/
+docs/
+tests/
+web/
+**/*.user
+**/appsettings.Development.json

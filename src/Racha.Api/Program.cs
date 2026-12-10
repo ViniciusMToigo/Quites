@@ -10,17 +10,20 @@ builder.Services.AddRachaWebApi(builder.Configuration, "Racha API");
 
 var app = builder.Build();
 
-// This API owns the database schema: in Development it applies migrations (and seeds demo data) on startup.
-// The Auth API doesn't, so the two never race to migrate the same database.
-if (app.Environment.IsDevelopment())
+// This API owns the database schema: it applies migrations (and seeds demo data) on startup, always in
+// Development, and in other environments when Database:MigrateOnStartup is true (the hosted deploy).
+// The Auth API never does, so the two never race to migrate the same database.
+var database = app.Configuration.GetSection("Database");
+if (database.GetValue("MigrateOnStartup", defaultValue: app.Environment.IsDevelopment()))
 {
     await app.Services.InitializeDatabaseAsync(
-        seedDemoData: app.Configuration.GetValue("Database:SeedDemoData", defaultValue: true));
+        seedDemoData: database.GetValue("SeedDemoData", defaultValue: app.Environment.IsDevelopment()));
 }
 
 app.UseRachaWebApi();
 
 app.MapControllers();
+app.MapHealthEndpoint();
 
 await app.RunAsync();
 

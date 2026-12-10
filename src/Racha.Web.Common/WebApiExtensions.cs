@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -54,6 +55,21 @@ public static class WebApiExtensions
         app.UseCors(CorsPolicyName);
         app.UseAuthentication();
         app.UseAuthorization();
+
+        return app;
+    }
+
+    /// <summary>
+    /// Public GET /api/health, used by the hosting platform's health checks and to wake the API up.
+    /// Everything else requires a token (fallback policy).
+    /// </summary>
+    public static WebApplication MapHealthEndpoint(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        app.MapGet("/api/health", () => TypedResults.Ok(new { Status = "Healthy" }))
+            .AllowAnonymous()
+            .WithTags("Health");
 
         return app;
     }
