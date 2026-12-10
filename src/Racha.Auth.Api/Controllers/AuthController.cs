@@ -36,6 +36,28 @@ public sealed class AuthController(IAuthService authService) : ApiControllerBase
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken cancellationToken) =>
         Ok(await authService.LoginAsync(request, cancellationToken));
 
+    /// <summary>
+    /// "Try the demo": creates a private copy of the demo data (Alice, Bob, Carol, two groups) and logs
+    /// in as its Alice. Nothing done in it is visible to anyone else.
+    /// </summary>
+    [HttpPost("demo")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimiting.PolicyName)]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<AuthResponse>> StartDemo(CancellationToken cancellationToken) =>
+        Ok(await authService.StartDemoAsync(cancellationToken));
+
+    /// <summary>Logging out of the demo: deletes the current user's demo copy. Does nothing for a real account.</summary>
+    [HttpDelete("demo")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> EndDemo(CancellationToken cancellationToken)
+    {
+        await authService.EndDemoAsync(CurrentUserId, cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>Returns the user identified by the access token.</summary>
     [HttpGet("me")]
     [ProducesResponseType<UserDto>(StatusCodes.Status200OK)]

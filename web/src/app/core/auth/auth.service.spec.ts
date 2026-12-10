@@ -80,4 +80,31 @@ describe('AuthService', () => {
 
     expect(auth.isAuthenticated()).toBe(false);
   });
+
+  it('deletes the demo copy when a demo user logs out', () => {
+    const auth = createService();
+    auth.startDemo().subscribe();
+    httpTesting
+      .expectOne(`${TEST_CONFIG.authApiUrl}/auth/demo`)
+      .flush(sessionFor({ ...ALICE, isDemo: true }));
+
+    auth.logout();
+
+    const request = httpTesting.expectOne({
+      method: 'DELETE',
+      url: `${TEST_CONFIG.authApiUrl}/auth/demo`,
+    });
+    expect(request.request.headers.get('Authorization')).toBe(`Bearer token-for-${ALICE.id}`);
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    expect(auth.isAuthenticated()).toBe(false);
+  });
+
+  it('does not touch the demo endpoint when a real user logs out', () => {
+    const auth = createService();
+    localStorage.setItem('racha.session', JSON.stringify(sessionFor(ALICE)));
+
+    auth.logout();
+
+    httpTesting.expectNone(`${TEST_CONFIG.authApiUrl}/auth/demo`);
+  });
 });

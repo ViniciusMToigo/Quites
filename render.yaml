@@ -63,12 +63,6 @@ services:
         value: https://racha-web.onrender.com
       - key: Database__MigrateOnStartup
         value: "true"
-      # The demo account shown on the login page. Its password is public, so its data is put back
-      # on every startup (after each sleep, on the free plan) and once a day.
-      - key: Database__SeedDemoData
-        value: "true"
-      - key: Database__ResetDemoData
-        value: "true"
       - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
         value: "true"
 

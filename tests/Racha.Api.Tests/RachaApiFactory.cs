@@ -51,7 +51,6 @@ public sealed class RachaApiFactory : WebApplicationFactory<Program>, IAsyncLife
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Racha", _database.GetConnectionString());
-        builder.UseSetting("Database:SeedDemoData", "false");
     }
 }
 

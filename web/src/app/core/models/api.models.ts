@@ -4,6 +4,8 @@ export interface User {
   id: string;
   name: string;
   email: string;
+  /** A person of a demo copy: everything in it is deleted when they log out. */
+  isDemo?: boolean;
 }
 
 export interface RegisterRequest {

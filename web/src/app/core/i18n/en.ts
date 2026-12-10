@@ -8,6 +8,7 @@ export const en = {
     home: 'Racha home',
     logout: 'Log out',
     language: 'Language',
+    demoBanner: 'Demo mode: everything you do here is deleted when you log out.',
   },
   common: {
     cancel: 'Cancel',
@@ -38,8 +39,8 @@ export const en = {
       subtitle: 'Log in to split expenses with your groups',
       submit: 'Log in',
       createAccount: 'Create an account',
-      demoAccount: 'Demo account:',
-      useDemo: 'Use it',
+      tryDemo: 'Try the demo',
+      demoHint: 'Look around with sample groups, no account needed.',
       invalidCredentials: 'Invalid email or password.',
     },
     register: {

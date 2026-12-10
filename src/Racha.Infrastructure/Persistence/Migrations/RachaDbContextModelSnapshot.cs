@@ -201,6 +201,10 @@ namespace Racha.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("DemoSandboxId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("demo_sandbox_id");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(254)
@@ -221,6 +225,9 @@ namespace Racha.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_users");
+
+                    b.HasIndex("DemoSandboxId")
+                        .HasDatabaseName("ix_users_demo_sandbox_id");
 
                     b.HasIndex("Email")
                         .IsUnique()

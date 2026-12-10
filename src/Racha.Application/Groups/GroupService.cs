@@ -85,6 +85,14 @@ public sealed class GroupService(
         var user = await users.GetByEmailAsync(email, cancellationToken)
             ?? throw new NotFoundException("User", email);
 
+        // Demo copies are sealed off: a demo visitor can only add the people of their own copy, and real
+        // users never see demo people. So the copy can be deleted cleanly, and nobody is spammed into one.
+        var me = await users.GetByIdAsync(currentUserId, cancellationToken);
+        if (me?.DemoSandboxId != user.DemoSandboxId)
+        {
+            throw new NotFoundException("User", email);
+        }
+
         group.AddMember(user.Id);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

@@ -5,6 +5,7 @@ export const es: Translation = {
     home: 'Inicio de Racha',
     logout: 'Cerrar sesión',
     language: 'Idioma',
+    demoBanner: 'Modo demostración: todo lo que hagas aquí se borra al cerrar sesión.',
   },
   common: {
     cancel: 'Cancelar',
@@ -35,8 +36,8 @@ export const es: Translation = {
       subtitle: 'Inicia sesión para dividir gastos con tus grupos',
       submit: 'Iniciar sesión',
       createAccount: 'Crear una cuenta',
-      demoAccount: 'Cuenta de demostración:',
-      useDemo: 'Usar',
+      tryDemo: 'Probar la demostración',
+      demoHint: 'Explora con grupos de ejemplo, sin crear una cuenta.',
       invalidCredentials: 'Correo o contraseña no válidos.',
     },
     register: {

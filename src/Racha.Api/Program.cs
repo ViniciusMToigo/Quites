@@ -9,24 +9,17 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddRachaWebApi(builder.Configuration, "Racha API");
 
-// The public demo account: its data is put back on startup and then once a day.
-var resetDemoData = builder.Configuration.GetValue("Database:ResetDemoData", defaultValue: false);
-if (resetDemoData)
-{
-    builder.Services.AddHostedService<DemoDataResetService>();
-}
+// Deletes the demo copies of visitors who left without logging out.
+builder.Services.AddHostedService<DemoSandboxCleanupService>();
 
 var app = builder.Build();
 
-// This API owns the database schema: it applies migrations (and seeds demo data) on startup, always in
-// Development, and in other environments when Database:MigrateOnStartup is true (the hosted deploy).
+// This API owns the database schema: it applies migrations on startup, always in Development, and in
+// other environments when Database:MigrateOnStartup is true (the hosted deploy).
 // The Auth API never does, so the two never race to migrate the same database.
-var database = app.Configuration.GetSection("Database");
-if (database.GetValue("MigrateOnStartup", defaultValue: app.Environment.IsDevelopment()))
+if (app.Configuration.GetValue("Database:MigrateOnStartup", defaultValue: app.Environment.IsDevelopment()))
 {
-    await app.Services.InitializeDatabaseAsync(
-        seedDemoData: database.GetValue("SeedDemoData", defaultValue: app.Environment.IsDevelopment()),
-        resetDemoData: resetDemoData);
+    await app.Services.InitializeDatabaseAsync();
 }
 
 app.UseRachaWebApi();

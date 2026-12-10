@@ -46,14 +46,11 @@
     </mat-card-actions>
   </form>
 
-  <aside class="demo-hint">
-    <mat-icon aria-hidden="true">info</mat-icon>
-    <span>
-      {{ 'auth.login.demoAccount' | transloco }} <strong>{{ demoAccount.email }}</strong> /
-      <strong>{{ demoAccount.password }}</strong>
-    </span>
-    <button mat-button type="button" (click)="useDemoAccount()">
-      {{ 'auth.login.useDemo' | transloco }}
+  <aside class="demo">
+    <p>{{ 'auth.login.demoHint' | transloco }}</p>
+    <button mat-stroked-button type="button" [disabled]="submitting()" (click)="tryDemo()">
+      <mat-icon>science</mat-icon>
+      {{ 'auth.login.tryDemo' | transloco }}
     </button>
   </aside>
 </mat-card>

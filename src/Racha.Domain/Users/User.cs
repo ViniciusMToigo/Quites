@@ -18,6 +18,14 @@ public sealed class User : Entity
 
     public string PasswordHash { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// Set for the people of a demo copy (see "Try the demo"): each visitor gets their own users,
+    /// groups and expenses, all deleted together. Null for real accounts.
+    /// </summary>
+    public Guid? DemoSandboxId { get; private set; }
+
+    public bool IsDemo => DemoSandboxId is not null;
+
     public static User Create(string name, string email, string passwordHash) =>
         new()
         {
@@ -25,6 +33,18 @@ public sealed class User : Entity
             Email = NormalizeEmail(email),
             PasswordHash = Guard.RequiredText(passwordHash, int.MaxValue, "password hash"),
         };
+
+    /// <summary>A person of a demo copy. Demo users never log in with a password.</summary>
+    public static User CreateDemo(string name, string email, string passwordHash, Guid sandboxId)
+    {
+        var user = Create(name, email, passwordHash);
+        user.DemoSandboxId = Guard.RequiredId(sandboxId, "demo sandbox");
+        return user;
+    }
+
+    /// <summary>Replaces the password hash, e.g. to lock an account whose password became public.</summary>
+    public void ChangePasswordHash(string passwordHash) =>
+        PasswordHash = Guard.RequiredText(passwordHash, int.MaxValue, "password hash");
 
     /// <summary>
     /// Trims and lower-cases the e-mail and runs a structural check (one "@", no spaces, text on both sides).

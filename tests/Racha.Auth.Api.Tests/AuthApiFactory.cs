@@ -18,7 +18,7 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifet
     public async Task InitializeAsync()
     {
         await _database.StartAsync();
-        await Services.InitializeDatabaseAsync(seedDemoData: false);
+        await Services.InitializeDatabaseAsync();
     }
 
     async Task IAsyncLifetime.DisposeAsync()

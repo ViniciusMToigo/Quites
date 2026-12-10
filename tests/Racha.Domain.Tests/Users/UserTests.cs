@@ -60,4 +60,31 @@ public class UserTests
 
         act.Should().Throw<DomainException>();
     }
+
+    [Fact]
+    public void Create_IsARealAccount()
+    {
+        User.Create("Alice", "alice@example.com", "hash").IsDemo.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CreateDemo_BelongsToItsDemoCopy()
+    {
+        var sandboxId = Guid.NewGuid();
+
+        var user = User.CreateDemo("Alice", "alice.abc@demo.racha.dev", "hash", sandboxId);
+
+        user.IsDemo.Should().BeTrue();
+        user.DemoSandboxId.Should().Be(sandboxId);
+    }
+
+    [Fact]
+    public void ChangePasswordHash_ReplacesIt()
+    {
+        var user = User.Create("Alice", "alice@example.com", "old");
+
+        user.ChangePasswordHash("new");
+
+        user.PasswordHash.Should().Be("new");
+    }
 }

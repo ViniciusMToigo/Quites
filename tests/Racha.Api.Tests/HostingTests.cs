@@ -22,7 +22,7 @@ public class HostingTests(RachaApiFactory factory)
     }
 
     [Fact]
-    public async Task Production_WithMigrateOnStartup_MigratesAndSeedsTheDatabase()
+    public async Task Production_WithMigrateOnStartup_MigratesTheDatabase()
     {
         await using var database = new PostgreSqlBuilder().WithImage("postgres:16-alpine").Build();
         await database.StartAsync();
@@ -34,7 +34,6 @@ public class HostingTests(RachaApiFactory factory)
         await using var scope = api.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<RachaDbContext>();
         (await db.Database.GetPendingMigrationsAsync()).Should().BeEmpty();
-        (await db.Users.AnyAsync(u => u.Email == DemoData.AliceEmail)).Should().BeTrue();
     }
 
     [Fact]
@@ -60,7 +59,6 @@ public class HostingTests(RachaApiFactory factory)
             if (migrateOnStartup is not null)
             {
                 builder.UseSetting("Database:MigrateOnStartup", migrateOnStartup.Value.ToString());
-                builder.UseSetting("Database:SeedDemoData", "true");
             }
         });
 }

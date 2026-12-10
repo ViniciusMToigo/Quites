@@ -18,6 +18,9 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         // The real guarantee that e-mails are unique (the application check alone can race).
         builder.HasIndex(u => u.Email).IsUnique();
 
+        // Deleting a demo copy and cleaning up old ones both look users up by sandbox.
+        builder.HasIndex(u => u.DemoSandboxId);
+
         builder.Property<DateTimeOffset>(RachaDbContext.CreatedAtColumn);
     }
 }

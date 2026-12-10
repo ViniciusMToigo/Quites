@@ -129,4 +129,32 @@ public class AuthEndpointsTests(AuthApiFactory factory)
         me!.Id.Should().Be(auth.User.Id);
         me.Email.Should().Be(email);
     }
+
+    [Fact]
+    public async Task Demo_LogsInToAPrivateCopy_AndLoggingOutDeletesIt()
+    {
+        var started = await _client.PostAsync("/api/auth/demo", null);
+        started.StatusCode.Should().Be(HttpStatusCode.OK);
+        var session = (await started.Content.ReadFromJsonAsync<AuthResponse>())!;
+        session.User.IsDemo.Should().BeTrue();
+        session.User.Name.Should().Be("Alice");
+
+        var demoClient = factory.CreateClient();
+        demoClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        (await demoClient.GetAsync("/api/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await demoClient.DeleteAsync("/api/auth/demo")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await demoClient.GetAsync("/api/auth/me")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Demo_TwoVisitorsGetDifferentCopies()
+    {
+        var first = (await (await _client.PostAsync("/api/auth/demo", null)).Content.ReadFromJsonAsync<AuthResponse>())!;
+        var second = (await (await _client.PostAsync("/api/auth/demo", null)).Content.ReadFromJsonAsync<AuthResponse>())!;
+
+        second.User.Id.Should().NotBe(first.User.Id);
+        second.User.Email.Should().NotBe(first.User.Email);
+    }
 }

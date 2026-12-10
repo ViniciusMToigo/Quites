@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Racha.Application.Abstractions.Demo;
 using Racha.Application.Abstractions.Persistence;
 using Racha.Application.Abstractions.Security;
 using Racha.Infrastructure.Persistence;
@@ -27,7 +28,8 @@ public static class DependencyInjection
         services.AddScoped<IGroupRepository, GroupRepository>();
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
         services.AddScoped<ISettlementRepository, SettlementRepository>();
-        services.AddScoped<DatabaseSeeder>();
+        services.AddScoped<DemoSandbox>();
+        services.AddScoped<IDemoSandbox>(provider => provider.GetRequiredService<DemoSandbox>());
 
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))
@@ -42,28 +44,16 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Applies pending migrations and, optionally, seeds demo data, or puts it back as documented
-    /// (<paramref name="resetDemoData"/>, for a public demo).
+    /// Applies pending migrations, and locks the fixed demo accounts of earlier versions
+    /// (their password was public; see <see cref="DemoSandbox.LockLegacyDemoAccountsAsync"/>).
     /// </summary>
-    public static async Task InitializeDatabaseAsync(
-        this IServiceProvider services,
-        bool seedDemoData,
-        bool resetDemoData = false,
-        CancellationToken cancellationToken = default)
+    public static async Task InitializeDatabaseAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
     {
         await using var scope = services.CreateAsyncScope();
 
         var db = scope.ServiceProvider.GetRequiredService<RachaDbContext>();
         await db.Database.MigrateAsync(cancellationToken);
 
-        var seeder = scope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
-        if (resetDemoData)
-        {
-            await seeder.ResetAsync(cancellationToken);
-        }
-        else if (seedDemoData)
-        {
-            await seeder.SeedAsync(cancellationToken);
-        }
+        await scope.ServiceProvider.GetRequiredService<DemoSandbox>().LockLegacyDemoAccountsAsync(cancellationToken);
     }
 }

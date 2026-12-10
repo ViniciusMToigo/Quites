@@ -1,6 +1,7 @@
 using FluentAssertions;
 using FluentValidation;
 using NSubstitute;
+using Racha.Application.Abstractions.Demo;
 using Racha.Application.Abstractions.Persistence;
 using Racha.Application.Abstractions.Security;
 using Racha.Application.Auth;
@@ -18,6 +19,7 @@ public class AuthServiceTests
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IPasswordHasher _hasher = Substitute.For<IPasswordHasher>();
     private readonly ITokenService _tokens = Substitute.For<ITokenService>();
+    private readonly IDemoSandbox _demo = Substitute.For<IDemoSandbox>();
     private readonly AuthService _sut;
 
     public AuthServiceTests()
@@ -29,7 +31,7 @@ public class AuthServiceTests
         _tokens.CreateToken(Arg.Any<User>()).Returns(Token);
 
         _sut = new AuthService(
-            _users, _unitOfWork, _hasher, _tokens, new RegisterRequestValidator(), new LoginRequestValidator());
+            _users, _unitOfWork, _hasher, _tokens, _demo, new RegisterRequestValidator(), new LoginRequestValidator());
     }
 
     [Fact]
@@ -123,5 +125,40 @@ public class AuthServiceTests
         var act = () => _sut.GetProfileAsync(unknownId, Ct);
 
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task StartDemoAsync_LogsInAsTheAliceOfANewDemoCopy()
+    {
+        var alice = User.CreateDemo("Alice", "alice.abc@demo.racha.dev", "hash", Guid.NewGuid());
+        _demo.CreateAsync(Ct).Returns(alice);
+
+        var response = await _sut.StartDemoAsync(Ct);
+
+        response.User.Should().BeEquivalentTo(new { alice.Id, Name = "Alice", IsDemo = true });
+        response.AccessToken.Should().Be(Token.Token);
+    }
+
+    [Fact]
+    public async Task EndDemoAsync_DeletesTheUsersDemoCopy()
+    {
+        var sandboxId = Guid.NewGuid();
+        var alice = User.CreateDemo("Alice", "alice.abc@demo.racha.dev", "hash", sandboxId);
+        _users.GetByIdAsync(alice.Id, Ct).Returns(alice);
+
+        await _sut.EndDemoAsync(alice.Id, Ct);
+
+        await _demo.Received(1).DeleteAsync(sandboxId, Ct);
+    }
+
+    [Fact]
+    public async Task EndDemoAsync_ForARealAccount_DeletesNothing()
+    {
+        var real = User.Create("Alice", "alice@example.com", "hash");
+        _users.GetByIdAsync(real.Id, Ct).Returns(real);
+
+        await _sut.EndDemoAsync(real.Id, Ct);
+
+        await _demo.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 }

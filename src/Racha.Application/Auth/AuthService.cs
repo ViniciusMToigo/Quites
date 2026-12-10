@@ -1,4 +1,5 @@
 using FluentValidation;
+using Racha.Application.Abstractions.Demo;
 using Racha.Application.Abstractions.Persistence;
 using Racha.Application.Abstractions.Security;
 using Racha.Application.Common.Exceptions;
@@ -12,6 +13,7 @@ public sealed class AuthService(
     IUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
     ITokenService tokenService,
+    IDemoSandbox demoSandbox,
     IValidator<RegisterRequest> registerValidator,
     IValidator<LoginRequest> loginValidator) : IAuthService
 {
@@ -46,6 +48,23 @@ public sealed class AuthService(
         }
 
         return CreateResponse(user);
+    }
+
+    public async Task<AuthResponse> StartDemoAsync(CancellationToken cancellationToken)
+    {
+        var alice = await demoSandbox.CreateAsync(cancellationToken);
+        return CreateResponse(alice);
+    }
+
+    public async Task EndDemoAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await users.GetByIdAsync(userId, cancellationToken);
+
+        // Only demo copies are ever deleted; for a real account this does nothing.
+        if (user?.DemoSandboxId is Guid sandboxId)
+        {
+            await demoSandbox.DeleteAsync(sandboxId, cancellationToken);
+        }
     }
 
     public async Task<UserDto> GetProfileAsync(Guid userId, CancellationToken cancellationToken)

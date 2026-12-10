@@ -40,6 +40,13 @@
   }
 </mat-toolbar>
 
+@if (auth.currentUser()?.isDemo) {
+  <div class="demo-banner" role="status">
+    <mat-icon aria-hidden="true">science</mat-icon>
+    <span>{{ 'app.demoBanner' | transloco }}</span>
+  </div>
+}
+
 <main class="content">
   <router-outlet />
 </main>

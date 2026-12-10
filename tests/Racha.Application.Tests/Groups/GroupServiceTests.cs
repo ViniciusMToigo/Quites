@@ -265,4 +265,33 @@ public class GroupServiceTests
         result.Name.Should().Be("Renamed");
         result.Currency.Should().Be("BRL");
     }
+
+    [Fact]
+    public async Task AddMemberAsync_PersonOfADemoCopy_IsInvisibleToRealUsers()
+    {
+        var group = StoredGroup(Alice);
+        var demoBob = User.CreateDemo("Bob", "bob.abc@demo.racha.dev", "hash", Guid.NewGuid());
+        _users.GetByEmailAsync(demoBob.Email, Ct).Returns(demoBob);
+        _users.GetByIdAsync(Alice.Id, Ct).Returns(Alice);
+
+        var act = () => _sut.AddMemberAsync(Alice.Id, group.Id, new AddMemberRequest(demoBob.Email), Ct);
+
+        await act.Should().ThrowAsync<NotFoundException>();
+        group.IsMember(demoBob.Id).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AddMemberAsync_FromADemoCopy_CannotReachRealUsers()
+    {
+        var sandboxId = Guid.NewGuid();
+        var demoAlice = User.CreateDemo("Alice", "alice.abc@demo.racha.dev", "hash", sandboxId);
+        var group = Group.Create("Demo trip", demoAlice.Id, "BRL");
+        _groups.GetByIdAsync(group.Id, Ct).Returns(group);
+        _users.GetByIdAsync(demoAlice.Id, Ct).Returns(demoAlice);
+        _users.GetByEmailAsync("bob@example.com", Ct).Returns(Bob);
+
+        var act = () => _sut.AddMemberAsync(demoAlice.Id, group.Id, new AddMemberRequest("bob@example.com"), Ct);
+
+        await act.Should().ThrowAsync<NotFoundException>();
+    }
 }

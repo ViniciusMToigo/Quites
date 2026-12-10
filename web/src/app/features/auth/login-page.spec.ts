@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { ALICE, TEST_CONFIG, sessionFor } from '../../../testing/test-config';
 import { APP_CONFIG } from '../../core/config/app-config';
-import { DEMO_ACCOUNT, LoginPage, safeReturnUrl } from './login-page';
+import { LoginPage, safeReturnUrl } from './login-page';
 
 describe('LoginPage', () => {
   let httpTesting: HttpTestingController;
@@ -34,15 +34,17 @@ describe('LoginPage', () => {
 
   afterEach(() => httpTesting.verify());
 
-  it('fills the form with the demo account', async () => {
+  it('logs straight into a demo copy', async () => {
     const { fixture, element } = await render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 
-    element.querySelector<HTMLButtonElement>('.demo-hint button')!.click();
+    element.querySelector<HTMLButtonElement>('.demo button')!.click();
+    const request = httpTesting.expectOne(`${TEST_CONFIG.authApiUrl}/auth/demo`);
+    expect(request.request.method).toBe('POST');
+    request.flush(sessionFor({ ...ALICE, isDemo: true }));
     await fixture.whenStable();
 
-    expect(element.querySelector<HTMLInputElement>('input[type=email]')!.value).toBe(
-      DEMO_ACCOUNT.email,
-    );
+    expect(navigate).toHaveBeenCalledWith('/groups');
   });
 
   it('does not call the API while the form is invalid', async () => {
@@ -60,7 +62,7 @@ describe('LoginPage', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 
     type(element, 'input[type=email]', ALICE.email);
-    type(element, 'input[type=password]', 'Demo123!');
+    type(element, 'input[type=password]', 'Passw0rd!');
     element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
     httpTesting.expectOne(`${TEST_CONFIG.authApiUrl}/auth/login`).flush(sessionFor(ALICE));
     await fixture.whenStable();

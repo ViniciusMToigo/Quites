@@ -36,3 +36,23 @@
   margin: 0 auto;
   padding: 24px 16px 48px;
 }
+
+// Always visible in demo mode, so nobody mistakes the sample data for their own.
+.demo-banner {
+  position: sticky;
+  top: 64px;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font: var(--mat-sys-label-large);
+  text-align: center;
+
+  @media (max-width: 599px) {
+    top: 56px;
+  }
+}

@@ -5,6 +5,7 @@ export const ptBR: Translation = {
     home: 'Início do Racha',
     logout: 'Sair',
     language: 'Idioma',
+    demoBanner: 'Modo demonstração: tudo o que você fizer aqui é apagado ao sair.',
   },
   common: {
     cancel: 'Cancelar',
@@ -35,8 +36,8 @@ export const ptBR: Translation = {
       subtitle: 'Entre para dividir despesas com seus grupos',
       submit: 'Entrar',
       createAccount: 'Criar uma conta',
-      demoAccount: 'Conta de demonstração:',
-      useDemo: 'Usar',
+      tryDemo: 'Experimentar a demonstração',
+      demoHint: 'Explore com grupos de exemplo, sem criar conta.',
       invalidCredentials: 'E-mail ou senha inválidos.',
     },
     register: {

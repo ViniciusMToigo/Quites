@@ -31,7 +31,25 @@ export class AuthService {
     );
   }
 
+  /** "Try the demo": the API creates a private copy of the demo data and logs in as its Alice. */
+  startDemo(): Observable<User> {
+    return this.http.post<AuthResponse>(`${this.config.authApiUrl}/auth/demo`, null).pipe(
+      tap((session) => this.start(session)),
+      map((session) => session.user),
+    );
+  }
+
   logout(): void {
+    const session = this.session();
+    if (session?.user.isDemo) {
+      // Throws the demo copy away. Not awaited: logging out never waits for the network, and copies
+      // that are left behind (offline, closed tab) are deleted by the API after a few hours anyway.
+      this.http
+        .delete(`${this.config.authApiUrl}/auth/demo`, {
+          headers: { Authorization: `Bearer ${session.accessToken}` },
+        })
+        .subscribe({ error: () => undefined });
+    }
     this.session.set(null);
     this.storage.clear();
   }

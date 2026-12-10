@@ -11,9 +11,6 @@ import { AuthService } from '../../core/auth/auth.service';
 import { errorKey } from '../../core/http/problem-details';
 import { TranslocoPipe } from '@jsverse/transloco';
 
-/** Seeded by the API in Development (see DemoData in the backend). */
-export const DEMO_ACCOUNT = { email: 'alice@racha.dev', password: 'Demo123!' };
-
 @Component({
   selector: 'app-login-page',
   imports: [
@@ -37,7 +34,6 @@ export class LoginPage {
   /** Bound from the query string (?returnUrl=...) by withComponentInputBinding. */
   readonly returnUrl = input<string>();
 
-  protected readonly demoAccount = DEMO_ACCOUNT;
   protected readonly submitting = signal(false);
   /** Translation key of the error to show, so it follows language changes. */
   protected readonly error = signal<string | null>(null);
@@ -47,8 +43,18 @@ export class LoginPage {
     password: ['', Validators.required],
   });
 
-  protected useDemoAccount(): void {
-    this.form.setValue(this.demoAccount);
+  /** Logs straight into a private copy of the demo data: no form, no password. */
+  protected tryDemo(): void {
+    this.submitting.set(true);
+    this.error.set(null);
+
+    this.auth.startDemo().subscribe({
+      next: () => void this.router.navigateByUrl(safeReturnUrl(this.returnUrl())),
+      error: (error: unknown) => {
+        this.error.set(errorKey(error));
+        this.submitting.set(false);
+      },
+    });
   }
 
   protected submit(): void {
