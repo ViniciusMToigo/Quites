@@ -30,6 +30,12 @@ export const routes: Routes = [
       import('./features/auth/forgot-password-page').then((m) => m.ForgotPasswordPage),
   },
   {
+    path: 'settings',
+    canActivate: [authGuard],
+    title: 'Settings · Quites',
+    loadComponent: () => import('./features/settings/settings-page').then((m) => m.SettingsPage),
+  },
+  {
     path: 'groups',
     canActivate: [authGuard],
     title: 'My groups · Quites',

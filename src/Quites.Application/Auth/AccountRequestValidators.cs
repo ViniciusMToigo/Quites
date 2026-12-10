@@ -29,3 +29,20 @@ public sealed class ResetPasswordRequestValidator : AbstractValidator<ResetPassw
         RuleFor(r => r.NewPassword).StrongPassword();
     }
 }
+
+public sealed class UpdateProfileRequestValidator : AbstractValidator<UpdateProfileRequest>
+{
+    public UpdateProfileRequestValidator()
+    {
+        RuleFor(r => r.Name).NotEmpty().MaximumLength(User.MaxNameLength);
+    }
+}
+
+public sealed class ChangePasswordRequestValidator : AbstractValidator<ChangePasswordRequest>
+{
+    public ChangePasswordRequestValidator()
+    {
+        RuleFor(r => r.CurrentPassword).NotEmpty();
+        RuleFor(r => r.NewPassword).StrongPassword();
+    }
+}

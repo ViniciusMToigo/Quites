@@ -65,7 +65,7 @@ ul {
 
 .balance {
   &.owed .amount {
-    color: #1b7f3b;
+    color: var(--quites-receive);
   }
 
   &.owes .amount {
@@ -94,7 +94,7 @@ ul {
   align-items: center;
   gap: 8px;
   margin: 0;
-  color: #1b7f3b;
+  color: var(--quites-receive);
 }
 
 .error {

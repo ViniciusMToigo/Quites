@@ -1,7 +1,4 @@
 :host {
-  --quites-receive: #1b7f3b;
-  --quites-pay: var(--mat-sys-error);
-
   display: block;
   padding-top: 16px;
 }
@@ -20,8 +17,14 @@
 
 // Same green as the other buttons (the theme's default FAB color is a light lime).
 .add-compact {
-  --mat-fab-small-container-color: var(--mat-sys-primary);
-  --mat-fab-small-foreground-color: var(--mat-sys-on-primary);
+  --mat-fab-small-container-color: light-dark(
+    var(--mat-sys-primary),
+    var(--mat-sys-primary-container)
+  );
+  --mat-fab-small-foreground-color: light-dark(
+    var(--mat-sys-on-primary),
+    var(--mat-sys-on-primary-container)
+  );
   --mat-fab-small-state-layer-color: var(--mat-sys-on-primary);
   --mat-fab-small-ripple-color: color-mix(in srgb, var(--mat-sys-on-primary) 12%, transparent);
 
@@ -70,7 +73,7 @@
   .see-balances {
     display: inline-flex;
     align-items: center;
-    color: var(--mat-sys-primary);
+    color: var(--mat-sys-on-surface-variant);
     font: var(--mat-sys-label-medium);
 
     mat-icon {
@@ -78,6 +81,16 @@
       height: 18px;
       font-size: 18px;
     }
+  }
+}
+
+.month {
+  margin: 16px 0 8px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-title-small);
+
+  &::first-letter {
+    text-transform: uppercase;
   }
 }
 
@@ -99,10 +112,10 @@
 .summary {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
   min-height: 56px;
-  padding: 8px 8px 8px 16px;
+  padding: 8px 8px 8px 12px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -120,13 +133,46 @@
   }
 }
 
-.description {
+// The date as a small calendar leaf: month on top, day below.
+.day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  color: var(--mat-sys-on-surface-variant);
+
+  .day-month {
+    font: var(--mat-sys-label-small);
+    text-transform: uppercase;
+  }
+
+  .day-number {
+    font: var(--mat-sys-title-medium);
+  }
+}
+
+.what {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
+}
+
+.description,
+.paid {
   overflow: hidden;
-  font: var(--mat-sys-title-medium);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.description {
+  font: var(--mat-sys-title-medium);
+}
+
+.paid {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
 }
 
 .mine {
@@ -165,12 +211,12 @@
 }
 
 .details {
-  padding: 0 16px 4px;
+  padding: 8px 16px 4px;
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
 .meta {
-  margin: 8px 0 4px;
+  margin: 0 0 4px;
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
 }
@@ -206,8 +252,8 @@
   display: flex;
   justify-content: flex-end;
 
-  .delete {
-    color: var(--mat-sys-error);
+  button {
+    color: var(--mat-sys-on-surface-variant);
   }
 }
 

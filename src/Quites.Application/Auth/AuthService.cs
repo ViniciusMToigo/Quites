@@ -19,7 +19,9 @@ public sealed class AuthService(
     IValidator<LoginRequest> loginValidator,
     IValidator<VerifyEmailRequest> verifyValidator,
     IValidator<EmailRequest> emailValidator,
-    IValidator<ResetPasswordRequest> resetValidator) : IAuthService
+    IValidator<ResetPasswordRequest> resetValidator,
+    IValidator<UpdateProfileRequest> profileValidator,
+    IValidator<ChangePasswordRequest> changePasswordValidator) : IAuthService
 {
     public async Task<RegistrationResponse> RegisterAsync(
         RegisterRequest request, string? language, CancellationToken cancellationToken)
@@ -154,6 +156,38 @@ public sealed class AuthService(
             ?? throw new NotFoundException("User", userId);
 
         return UserDto.From(user);
+    }
+
+    public async Task<UserDto> UpdateProfileAsync(Guid userId, UpdateProfileRequest request, CancellationToken cancellationToken)
+    {
+        await profileValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var user = await users.GetByIdAsync(userId, cancellationToken) ?? throw new NotFoundException("User", userId);
+        user.Rename(request.Name);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return UserDto.From(user);
+    }
+
+    public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        await changePasswordValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var user = await users.GetByIdAsync(userId, cancellationToken) ?? throw new NotFoundException("User", userId);
+        if (user.IsDemo)
+        {
+            throw new ForbiddenException("Demo people have no password to change.");
+        }
+
+        // A field error (400), not a 401: the session is fine, only the typed password is wrong.
+        if (!passwordHasher.Verify(request.CurrentPassword, user.PasswordHash))
+        {
+            throw new ValidationException(
+                [new FluentValidation.Results.ValidationFailure(nameof(request.CurrentPassword), "The current password is wrong.")]);
+        }
+
+        user.ChangePasswordHash(passwordHasher.Hash(request.NewPassword));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>Looks the user up by e-mail; a malformed address simply finds nobody.</summary>

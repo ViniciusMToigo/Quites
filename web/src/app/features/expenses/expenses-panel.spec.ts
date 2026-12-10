@@ -91,26 +91,42 @@ describe('ExpensesPanel', () => {
     expect(items[2].querySelector('.mine')!.textContent).toContain('you are not part of it');
   });
 
-  it('opens an expense to show the date, who paid, the total and each part', async () => {
-    const element = await renderWith([dinner, { ...dinner, id: 'e2', paidByUserId: ALICE.id }]);
+  it('shows the month, the date, who paid and the total before opening', async () => {
+    const element = await renderWith([
+      dinner,
+      { ...dinner, id: 'e2', paidByUserId: ALICE.id },
+      { ...dinner, id: 'e3', date: '2026-10-20' },
+    ]);
+
+    expect([...element.querySelectorAll('.month')].map((h) => h.textContent!.trim())).toEqual([
+      'November 2026',
+      'October 2026',
+    ]);
+    const [first, second] = [...element.querySelectorAll('.expense')];
+    expect(first.querySelector('.day-month')!.textContent!.trim()).toBe('Nov');
+    expect(first.querySelector('.day-number')!.textContent!.trim()).toBe('04');
+    expect(first.querySelector('.paid')!.textContent).toContain('Bob paid R$90.00');
+    expect(second.querySelector('.paid')!.textContent).toContain('You paid R$90.00');
+  });
+
+  it('opens an expense to show what it means for each person', async () => {
+    const element = await renderWith([dinner]);
 
     const summary = element.querySelector<HTMLButtonElement>('.summary')!;
     expect(summary.getAttribute('aria-expanded')).toBe('false');
     await expandAll(element);
 
-    const [first, second] = [...element.querySelectorAll('.expense')];
     expect(summary.getAttribute('aria-expanded')).toBe('true');
-    expect(first.querySelector('.meta')!.textContent).toContain('04/11/2026 · Bob paid R$90.00');
-    expect(second.querySelector('.meta')!.textContent).toContain('You paid R$90.00');
-    const shares = [...first.querySelectorAll('.shares li')].map((li) =>
+    const shares = [...element.querySelectorAll('.shares li')].map((li) =>
       [...li.querySelectorAll('span')].map((span) => span.textContent!.trim()).join(' '),
     );
-    // Bob paid: he gets back Alice's part (green); Alice owes it (red).
+    // Bob paid: he gets back Alice's part (green); Alice owes it (red). Only the amounts are colored.
     expect(shares).toEqual(['Bob gets back R$45.00', 'You owe R$45.00']);
-    expect(first.querySelector('.shares li.receive')!.textContent).toContain('Bob');
-    expect(first.querySelector('.shares li.pay')!.textContent).toContain('You');
-    expect(first.textContent).toContain('Edit');
-    expect(first.textContent).toContain('Delete');
+    expect(element.querySelector('.shares .receive')!.textContent).toContain('gets back');
+    expect(element.querySelector('.shares .pay')!.textContent).toContain('owe');
+    expect(element.querySelector('.shares li.receive, .shares li.pay')).toBeNull();
+    expect(element.textContent).toContain('Edit');
+    expect(element.textContent).toContain('Delete');
   });
 
   it.each([

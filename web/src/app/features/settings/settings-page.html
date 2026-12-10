@@ -1,0 +1,66 @@
+<a mat-button routerLink="/groups" class="back-link">
+  <mat-icon>arrow_back</mat-icon>
+  {{ 'group.back' | transloco }}
+</a>
+
+<h1>{{ 'settings.title' | transloco }}</h1>
+
+@if (auth.currentUser(); as user) {
+  <section>
+    <h2>{{ 'settings.account' | transloco }}</h2>
+    <form class="name-form" (submit)="$event.preventDefault(); saveName()">
+      <mat-form-field subscriptSizing="dynamic">
+        <mat-label>{{ 'auth.nameLabel' | transloco }}</mat-label>
+        <input matInput [formControl]="name" maxlength="100" autocomplete="name" />
+        @if (name.invalid) {
+          <mat-error>{{ 'auth.nameRequired' | transloco }}</mat-error>
+        }
+      </mat-form-field>
+      <button mat-stroked-button type="submit" [disabled]="savingName()">
+        {{ 'common.save' | transloco }}
+      </button>
+    </form>
+    <p class="email">{{ user.email }}</p>
+    @if (!user.isDemo) {
+      <button mat-button type="button" (click)="changePassword()">
+        <mat-icon>lock_reset</mat-icon>
+        {{ 'settings.changePassword' | transloco }}
+      </button>
+    }
+  </section>
+}
+
+<section>
+  <h2 id="theme-label">{{ 'settings.appearance' | transloco }}</h2>
+  <mat-radio-group
+    aria-labelledby="theme-label"
+    [value]="theme.mode()"
+    (change)="theme.use($event.value)"
+  >
+    @for (mode of themeModes; track mode) {
+      <mat-radio-button [value]="mode">{{ 'settings.theme.' + mode | transloco }}</mat-radio-button>
+    }
+  </mat-radio-group>
+</section>
+
+<section>
+  <h2 id="language-label">{{ 'app.language' | transloco }}</h2>
+  <mat-radio-group
+    aria-labelledby="language-label"
+    [value]="language.language()"
+    (change)="language.use($event.value)"
+  >
+    @for (option of languages; track option.code) {
+      <mat-radio-button [value]="option.code" [attr.lang]="option.code">
+        {{ option.label }}
+      </mat-radio-button>
+    }
+  </mat-radio-group>
+</section>
+
+<section>
+  <button mat-stroked-button type="button" class="logout" (click)="logout()">
+    <mat-icon>logout</mat-icon>
+    {{ 'app.logout' | transloco }}
+  </button>
+</section>

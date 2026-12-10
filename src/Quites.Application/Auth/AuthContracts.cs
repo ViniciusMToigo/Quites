@@ -17,3 +17,7 @@ public sealed record VerifyEmailRequest(string Email, string Code);
 public sealed record EmailRequest(string Email);
 
 public sealed record ResetPasswordRequest(string Email, string Code, string NewPassword);
+
+public sealed record UpdateProfileRequest(string Name);
+
+public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);

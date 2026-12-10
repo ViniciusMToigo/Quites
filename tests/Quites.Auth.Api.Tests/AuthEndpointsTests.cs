@@ -226,4 +226,26 @@ public class AuthEndpointsTests(AuthApiFactory factory)
         second.User.Id.Should().NotBe(first.User.Id);
         second.User.Email.Should().NotBe(first.User.Email);
     }
+
+    [Fact]
+    public async Task UpdateMe_And_ChangePassword_WorkWithTheToken()
+    {
+        var email = UniqueEmail();
+        var auth = await RegisterAsync(email);
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+
+        var renamed = await client.PutAsJsonAsync("/api/auth/me", new UpdateProfileRequest("Alice Smith"));
+        renamed.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await renamed.Content.ReadFromJsonAsync<UserDto>())!.Name.Should().Be("Alice Smith");
+
+        var wrong = await client.PostAsJsonAsync("/api/auth/change-password", new ChangePasswordRequest("Wrong1234", "N3wPassword"));
+        wrong.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await wrong.Content.ReadFromJsonAsync<ValidationProblemDetails>())!.Errors.Should().ContainKey("currentPassword");
+
+        (await client.PostAsJsonAsync("/api/auth/change-password", new ChangePasswordRequest(Password, "N3wPassword")))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, "N3wPassword")))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+    }
 }

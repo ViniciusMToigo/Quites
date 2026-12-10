@@ -363,16 +363,17 @@ erDiagram
 ```
 web/src/app/
   core/       auth (signal-based service, JWT interceptor, route guards), typed API clients, models, ProblemDetails helpers, i18n
-  features/   auth/, groups/, expenses/, balances/: one folder per feature, lazy-loaded pages
+  features/   auth/, groups/, expenses/, balances/, settings/: one folder per feature, lazy-loaded pages
   shared/     reusable dialogs
 ```
 
 - Standalone components, **signals** for state and `rxResource` for loading, error and data states.
 - Angular Material, responsive from 360px phones to desktop.
 - The interceptor attaches the token **only to our own APIs**, and ends the session if the API rejects the token.
-- **Three languages** (Portuguese, English, Spanish) with [Transloco](https://jsverse.gitbook.io/transloco). The language menu in the top bar switches every text, date and amount right away, without reloading, and the choice is remembered. The first time, the app follows the device language.
+- **Three languages** (Portuguese, English, Spanish) with [Transloco](https://jsverse.gitbook.io/transloco). On the sign-in screens a language menu in the top bar (once signed in, the Settings page) switches every text, date and amount right away, without reloading, and the choice is remembered. The first time, the app follows the device language.
   - Texts live in `core/i18n/`: `en.ts` defines the keys, and the `Translation` type makes a missing key in `pt-BR.ts` or `es.ts` a compile error. They ship inside the bundle, so they also work offline in the mobile app.
   - The APIs answer errors in English, so the app shows its own translated message, picked by HTTP status and screen (`errorKey` in `core/http/problem-details.ts`).
+- **Settings page** (the account icon in the top bar): change your name and password, appearance (same as the device, light or dark; remembered on the device), language, and sign out. Colors use CSS `light-dark()`, so the whole app follows the chosen scheme.
 
 ---
 
@@ -394,6 +395,8 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 | POST | `/api/auth/demo` | public | 200 + token | creates a private demo copy and logs in as its Alice; 429 too many attempts |
 | DELETE | `/api/auth/demo` | token | 204 | deletes the current user's demo copy (nothing for a real account) |
 | GET | `/api/auth/me` | token | 200 user | 401 |
+| PUT | `/api/auth/me` | token | 200 user | `{ name }`: renames the account. 400 validation |
+| POST | `/api/auth/change-password` | token | 204 | `{ currentPassword, newPassword }`. 400 wrong current password or weak new one, 403 demo account |
 
 ### Expenses API (`:5080`), every route requires a token
 
@@ -425,19 +428,19 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 ## Tests
 
 ```bash
-dotnet test                       # backend: 362 tests (Docker must be running)
-cd web && npm test                # frontend: 103 tests (watch mode)
+dotnet test                       # backend: 367 tests (Docker must be running)
+cd web && npm test                # frontend: 112 tests (watch mode)
 cd web && npm run test:ci         # frontend, single run
 ```
 
 | Project | Kind | What it covers |
 |---|---|---|
 | `Quites.Domain.Tests` (133) | unit | splitting to the cent (equal, amounts, percentages, shares), balances, debt simplification, entity invariants |
-| `Quites.Application.Tests` (140) | unit, NSubstitute fakes | use cases, authorization rules (who manages, leaving with a zero balance), e-mail codes (expiry, attempts, cooldown), validators |
+| `Quites.Application.Tests` (144) | unit, NSubstitute fakes | use cases, authorization rules (who manages, leaving with a zero balance), e-mail codes (expiry, attempts, cooldown), validators |
 | `Quites.Infrastructure.Tests` (38) | integration, **real PostgreSQL via Testcontainers** | mappings, repositories, cascades, unique e-mail, demo copies (create, delete, clean up); PBKDF2, JWT and Brevo sender unit tests |
-| `Quites.Auth.Api.Tests` (17) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | status codes, ProblemDetails, tokens, e-mail confirmation and password reset (with a fake e-mail sender), login rate limit |
+| `Quites.Auth.Api.Tests` (18) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | status codes, ProblemDetails, tokens, e-mail confirmation and password reset (with a fake e-mail sender), login rate limit |
 | `Quites.Api.Tests` (34) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, production startup |
-| `web` (103) | unit, Vitest | auth service, session storage, interceptor, guards, API clients, i18n, split preview, pages and dialogs |
+| `web` (112) | unit, Vitest | auth service, session storage, interceptor, guards, API clients, i18n, theme, split preview, pages and dialogs |
 
 **TDD.** Every backend layer was written test-first. The git history shows each step as a `test:` commit (failing tests and stubs) followed by a `feat:` commit (implementation).
 

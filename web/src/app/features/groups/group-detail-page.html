@@ -18,22 +18,6 @@
   <header class="page-header">
     <div>
       <h1>{{ current.name }}</h1>
-      <p>
-        @if (isManager()) {
-          <button
-            type="button"
-            class="currency"
-            [class.missing]="!current.currency"
-            (click)="changeCurrency(current)"
-            [matTooltip]="'group.changeCurrency' | transloco"
-          >
-            {{ current.currency ?? ('group.chooseCurrency' | transloco) }}
-            <mat-icon aria-hidden="true">arrow_drop_down</mat-icon>
-          </button>
-        } @else {
-          {{ current.currency ?? ('group.noCurrency' | transloco) }}
-        }
-      </p>
     </div>
 
     <div class="header-actions">

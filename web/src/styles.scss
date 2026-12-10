@@ -19,12 +19,17 @@ html {
   );
 }
 
-body {
-  // Default the application to a light color theme. This can be changed to
-  // `dark` to enable the dark color theme, or to `light dark` to defer to the
-  // user's system settings.
-  color-scheme: light;
+html {
+  // Light, dark or the device's choice: ThemeService sets `color-scheme` on <html> (light dark = follow
+  // the device). The Material colors use light-dark(), so they switch with it.
+  color-scheme: light dark;
 
+  // The app's own colors for money: green when someone gets money back, red when they owe.
+  --quites-receive: light-dark(#1b7f3b, #7fd893);
+  --quites-pay: var(--mat-sys-error);
+}
+
+body {
   // Set a default background, font and text colors for the application using
   // Angular Material's system-level CSS variables. Learn more about these
   // variables at https://material.angular.dev/guide/system-variables
@@ -45,9 +50,9 @@ mat-form-field {
 
 // Messages at the bottom of the screen (see Notifier): green when something worked, red when it failed.
 .mat-mdc-snack-bar-container.snack-success {
-  --mat-snack-bar-container-color: #1b7f3b;
-  --mat-snack-bar-supporting-text-color: #ffffff;
-  --mat-snack-bar-button-color: #ffffff;
+  --mat-snack-bar-container-color: light-dark(#1b7f3b, #7fd893);
+  --mat-snack-bar-supporting-text-color: light-dark(#ffffff, #00390f);
+  --mat-snack-bar-button-color: light-dark(#ffffff, #00390f);
 }
 
 .mat-mdc-snack-bar-container.snack-error {

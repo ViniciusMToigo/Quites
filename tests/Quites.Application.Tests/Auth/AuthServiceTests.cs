@@ -39,7 +39,8 @@ public class AuthServiceTests
             _users, _unitOfWork, _hasher, _tokens, _demo,
             new EmailCodes(_codes, _unitOfWork, _emails, _clock),
             new RegisterRequestValidator(), new LoginRequestValidator(), new VerifyEmailRequestValidator(),
-            new EmailRequestValidator(), new ResetPasswordRequestValidator());
+            new EmailRequestValidator(), new ResetPasswordRequestValidator(), new UpdateProfileRequestValidator(),
+            new ChangePasswordRequestValidator());
     }
 
     private User StoredAlice(bool confirmed)
@@ -383,6 +384,53 @@ public class AuthServiceTests
         await _sut.EndDemoAsync(real.Id, Ct);
 
         await _demo.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateProfileAsync_RenamesTheUser()
+    {
+        var alice = ConfirmedAlice();
+        _users.GetByIdAsync(alice.Id, Ct).Returns(alice);
+
+        var result = await _sut.UpdateProfileAsync(alice.Id, new UpdateProfileRequest(" Alice Smith "), Ct);
+
+        result.Name.Should().Be("Alice Smith");
+        await _unitOfWork.Received().SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_WithTheRightCurrentPassword_ChangesIt()
+    {
+        var alice = ConfirmedAlice();
+        _users.GetByIdAsync(alice.Id, Ct).Returns(alice);
+
+        await _sut.ChangePasswordAsync(alice.Id, new ChangePasswordRequest("Passw0rd!", "N3wPassword"), Ct);
+
+        alice.PasswordHash.Should().Be("hashed:N3wPassword");
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_WithAWrongCurrentPassword_FailsOnThatField()
+    {
+        var alice = ConfirmedAlice();
+        _users.GetByIdAsync(alice.Id, Ct).Returns(alice);
+
+        var act = () => _sut.ChangePasswordAsync(alice.Id, new ChangePasswordRequest("Wrong1234", "N3wPassword"), Ct);
+
+        (await act.Should().ThrowAsync<ValidationException>()).Which.Errors.Should()
+            .ContainSingle(e => e.PropertyName == "CurrentPassword");
+        alice.PasswordHash.Should().Be("hashed:Passw0rd!");
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_ForADemoPerson_IsForbidden()
+    {
+        var demo = User.CreateDemo("Alice", "alice.abc@demo.quites.dev", "hash", Guid.NewGuid());
+        _users.GetByIdAsync(demo.Id, Ct).Returns(demo);
+
+        var act = () => _sut.ChangePasswordAsync(demo.Id, new ChangePasswordRequest("Passw0rd!", "N3wPassword"), Ct);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
     }
 }
 

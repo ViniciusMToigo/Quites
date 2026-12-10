@@ -6,37 +6,44 @@
 
   <span class="spacer"></span>
 
-  <button
-    mat-icon-button
-    type="button"
-    [matMenuTriggerFor]="languageMenu"
-    [attr.aria-label]="'app.language' | transloco"
-    [matTooltip]="'app.language' | transloco"
-  >
-    <mat-icon>translate</mat-icon>
-  </button>
-  <mat-menu #languageMenu="matMenu">
-    @for (option of languages; track option.code) {
-      <button
-        mat-menu-item
-        type="button"
-        [attr.lang]="option.code"
-        [attr.aria-checked]="option.code === language.language()"
-        role="menuitemradio"
-        (click)="language.use(option.code)"
-      >
-        <mat-icon>{{ option.code === language.language() ? 'check' : '' }}</mat-icon>
-        <span>{{ option.label }}</span>
-      </button>
-    }
-  </mat-menu>
-
   @if (auth.currentUser(); as user) {
-    <span class="user-name">{{ user.name }}</span>
-    <button mat-button type="button" (click)="logout()">
-      <mat-icon>logout</mat-icon>
-      {{ 'app.logout' | transloco }}
+    <!-- Account, appearance, language and logging out all live on the settings page. -->
+    <a
+      mat-button
+      class="settings-link"
+      routerLink="/settings"
+      [attr.aria-label]="'settings.title' | transloco"
+      [matTooltip]="'settings.title' | transloco"
+    >
+      <mat-icon>account_circle</mat-icon>
+      <span class="user-name">{{ user.name }}</span>
+    </a>
+  } @else {
+    <!-- Logged out (login, sign-up): the language can still be changed here. -->
+    <button
+      mat-icon-button
+      type="button"
+      [matMenuTriggerFor]="languageMenu"
+      [attr.aria-label]="'app.language' | transloco"
+      [matTooltip]="'app.language' | transloco"
+    >
+      <mat-icon>translate</mat-icon>
     </button>
+    <mat-menu #languageMenu="matMenu">
+      @for (option of languages; track option.code) {
+        <button
+          mat-menu-item
+          type="button"
+          [attr.lang]="option.code"
+          [attr.aria-checked]="option.code === language.language()"
+          role="menuitemradio"
+          (click)="language.use(option.code)"
+        >
+          <mat-icon>{{ option.code === language.language() ? 'check' : '' }}</mat-icon>
+          <span>{{ option.label }}</span>
+        </button>
+      }
+    </mat-menu>
   }
 </mat-toolbar>
 

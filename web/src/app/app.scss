@@ -4,9 +4,13 @@
   z-index: 10;
 
   // Material toolbar tokens: buttons inside the toolbar inherit its text color.
-  --mat-toolbar-container-background-color: var(--mat-sys-primary);
-  --mat-toolbar-container-text-color: var(--mat-sys-on-primary);
-  --mat-icon-button-icon-color: var(--mat-sys-on-primary);
+  // In dark mode a neon-green bar is too loud, so use a dark surface with green text.
+  --mat-toolbar-container-background-color: light-dark(
+    var(--mat-sys-primary),
+    var(--mat-sys-surface-container)
+  );
+  --mat-toolbar-container-text-color: light-dark(var(--mat-sys-on-primary), var(--mat-sys-primary));
+  --mat-icon-button-icon-color: light-dark(var(--mat-sys-on-primary), var(--mat-sys-primary));
 }
 
 .brand {
@@ -22,9 +26,17 @@
   flex: 1;
 }
 
+.settings-link {
+  --mat-button-text-label-text-color: var(--mat-sys-on-primary);
+  min-width: 0;
+
+  mat-icon {
+    margin: 0;
+  }
+}
+
 .user-name {
-  margin-right: 8px;
-  font: var(--mat-sys-label-large);
+  margin-left: 8px;
 
   @media (max-width: 480px) {
     display: none;

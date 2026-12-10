@@ -140,8 +140,8 @@ import { Notifier } from '../../shared/notifier';
     }
     /* Amber: waiting for the person to sign up. */
     .badge.pending {
-      background: #fdecc8;
-      color: #6b4500;
+      background: light-dark(#fdecc8, #5c4100);
+      color: light-dark(#6b4500, #ffdea6);
     }
   `,
 })

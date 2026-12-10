@@ -82,6 +82,21 @@ export class AuthService {
     );
   }
 
+  /** Changes the current user's name, and keeps the session's copy in step. */
+  updateProfile(name: string): Observable<User> {
+    return this.http
+      .put<User>(`${this.config.authApiUrl}/auth/me`, { name })
+      .pipe(tap((user) => this.replaceUser(user)));
+  }
+
+  /** 400 with a "currentPassword" field error when the current password is wrong. */
+  changePassword(currentPassword: string, newPassword: string): Observable<void> {
+    return this.http.post<void>(`${this.config.authApiUrl}/auth/change-password`, {
+      currentPassword,
+      newPassword,
+    });
+  }
+
   logout(): void {
     const session = this.session();
     if (session?.user.isDemo) {
@@ -126,6 +141,13 @@ export class AuthService {
   /** E-mails go out in the app's current language (set on <html lang> by the LanguageService). */
   private languageHeader(): Record<string, string> {
     return { 'Accept-Language': this.document.documentElement.lang || 'en' };
+  }
+
+  private replaceUser(user: User): void {
+    const session = this.session();
+    if (session) {
+      this.start({ ...session, user: { ...session.user, ...user } });
+    }
   }
 
   private start(session: AuthResponse): void {

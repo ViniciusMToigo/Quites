@@ -78,6 +78,19 @@ export class ExpensesPanel {
 
   protected readonly me = computed(() => this.auth.currentUser()?.id);
 
+  /** The expenses (already newest first) in one section per month. */
+  protected readonly months = computed(() => {
+    const months: { key: string; date: string; expenses: Expense[] }[] = [];
+    for (const expense of this.expenses.hasValue() ? this.expenses.value() : []) {
+      const key = expense.date.slice(0, 7); // yyyy-MM
+      if (months.at(-1)?.key !== key) {
+        months.push({ key, date: `${key}-01`, expenses: [] });
+      }
+      months.at(-1)!.expenses.push(expense);
+    }
+    return months;
+  });
+
   /** Ids of the expenses opened to show their details. */
   private readonly expanded = signal<ReadonlySet<string>>(new Set());
 

@@ -71,76 +71,85 @@
       <p>{{ 'expenses.empty' | transloco }}</p>
     </div>
   } @else if (expenses.value().length > 0) {
-    <ul class="expense-list">
-      @for (expense of expenses.value(); track expense.id) {
-        @let open = isExpanded(expense);
-        @let net = myNet(expense);
-        <li class="expense" [class.open]="open">
-          <!-- Closed: only what it is and what it means for you. Tap to see the rest. -->
-          <button
-            type="button"
-            class="summary"
-            [attr.aria-expanded]="open"
-            [attr.aria-controls]="'expense-' + expense.id"
-            (click)="toggle(expense)"
-          >
-            <span class="description">{{ expense.description }}</span>
-            <span
-              class="mine"
-              [class.receive]="net !== null && net > 0"
-              [class.pay]="net !== null && net < 0"
+    <!-- One section per month, newest first, like a bank statement. -->
+    @for (month of months(); track month.key) {
+      <h3 class="month">{{ month.date | date: 'MMMM y' : undefined : language.locale() }}</h3>
+      <ul class="expense-list">
+        @for (expense of month.expenses; track expense.id) {
+          @let open = isExpanded(expense);
+          @let net = myNet(expense);
+          <li class="expense" [class.open]="open">
+            <!-- Closed: when, what, who paid, and what it means for you. Tap to see each part. -->
+            <button
+              type="button"
+              class="summary"
+              [attr.aria-expanded]="open"
+              [attr.aria-controls]="'expense-' + expense.id"
+              (click)="toggle(expense)"
             >
-              @if (net === null) {
-                <span class="label">{{ 'expenses.mine.none' | transloco }}</span>
-              } @else if (net > 0) {
-                <span class="label">{{ 'expenses.mine.getBack' | transloco }}</span>
-                <span class="value">{{ net | money: group().currency }}</span>
-              } @else if (net < 0) {
-                <span class="label">{{ 'expenses.mine.owe' | transloco }}</span>
-                <span class="value">{{ -net | money: group().currency }}</span>
-              } @else {
-                <span class="label">{{ 'expenses.mine.even' | transloco }}</span>
-              }
-            </span>
-            <mat-icon class="chevron" aria-hidden="true">expand_more</mat-icon>
-          </button>
+              <span class="day" [attr.aria-label]="expense.date | date: 'dd/MM/yyyy'">
+                <span class="day-month">{{
+                  expense.date | date: 'MMM' : undefined : language.locale()
+                }}</span>
+                <span class="day-number">{{ expense.date | date: 'dd' }}</span>
+              </span>
+              <span class="what">
+                <span class="description">{{ expense.description }}</span>
+                <span class="paid">{{
+                  paidLine(expense, expense.amount | money: group().currency)
+                }}</span>
+              </span>
+              <span
+                class="mine"
+                [class.receive]="net !== null && net > 0"
+                [class.pay]="net !== null && net < 0"
+              >
+                @if (net === null) {
+                  <span class="label">{{ 'expenses.mine.none' | transloco }}</span>
+                } @else if (net > 0) {
+                  <span class="label">{{ 'expenses.mine.getBack' | transloco }}</span>
+                  <span class="value">{{ net | money: group().currency }}</span>
+                } @else if (net < 0) {
+                  <span class="label">{{ 'expenses.mine.owe' | transloco }}</span>
+                  <span class="value">{{ -net | money: group().currency }}</span>
+                } @else {
+                  <span class="label">{{ 'expenses.mine.even' | transloco }}</span>
+                }
+              </span>
+              <mat-icon class="chevron" aria-hidden="true">expand_more</mat-icon>
+            </button>
 
-          @if (open) {
-            <div class="details" [id]="'expense-' + expense.id">
-              <p class="meta">
-                {{ expense.date | date: 'dd/MM/yyyy' }} ·
-                {{ paidLine(expense, expense.amount | money: group().currency) }}
+            @if (open) {
+              <div class="details" [id]="'expense-' + expense.id">
                 @if (splitLabel(expense); as label) {
-                  · {{ label.key | transloco: { count: label.count } }}
+                  <p class="meta">{{ label.key | transloco: { count: label.count } }}</p>
                 }
-              </p>
-              <!-- Who gets money back (green) and who owes (red) because of this expense. -->
-              <ul class="shares">
-                @for (part of parts(expense); track part.userId) {
-                  <li
-                    [class.me]="part.userId === me()"
-                    [class.receive]="part.net > 0"
-                    [class.pay]="part.net < 0"
-                  >
-                    <span>{{ nameOf(part.userId) }}</span>
-                    <span>{{ partLabel(part) }}</span>
-                  </li>
-                }
-              </ul>
-              <div class="actions">
-                <button mat-button type="button" (click)="edit(expense)">
-                  <mat-icon>edit</mat-icon>
-                  {{ 'expenses.edit' | transloco }}
-                </button>
-                <button mat-button type="button" class="delete" (click)="remove(expense)">
-                  <mat-icon>delete</mat-icon>
-                  {{ 'common.delete' | transloco }}
-                </button>
+                <!-- What it means for each person: the amount is green (gets back) or red (owes). -->
+                <ul class="shares">
+                  @for (part of parts(expense); track part.userId) {
+                    <li [class.me]="part.userId === me()">
+                      <span>{{ nameOf(part.userId) }}</span>
+                      <span [class.receive]="part.net > 0" [class.pay]="part.net < 0">{{
+                        partLabel(part)
+                      }}</span>
+                    </li>
+                  }
+                </ul>
+                <div class="actions">
+                  <button mat-button type="button" (click)="edit(expense)">
+                    <mat-icon>edit</mat-icon>
+                    {{ 'expenses.edit' | transloco }}
+                  </button>
+                  <button mat-button type="button" (click)="remove(expense)">
+                    <mat-icon>delete</mat-icon>
+                    {{ 'common.delete' | transloco }}
+                  </button>
+                </div>
               </div>
-            </div>
-          }
-        </li>
-      }
-    </ul>
+            }
+          </li>
+        }
+      </ul>
+    }
   }
 }

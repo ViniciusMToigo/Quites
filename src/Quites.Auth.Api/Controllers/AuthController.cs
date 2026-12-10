@@ -116,4 +116,28 @@ public sealed class AuthController(IAuthService authService) : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<UserDto>> Me(CancellationToken cancellationToken) =>
         Ok(await authService.GetProfileAsync(CurrentUserId, cancellationToken));
+
+    /// <summary>Changes the current user's name.</summary>
+    [HttpPut("me")]
+    [ProducesResponseType<UserDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<UserDto>> UpdateMe(UpdateProfileRequest request, CancellationToken cancellationToken) =>
+        Ok(await authService.UpdateProfileAsync(CurrentUserId, request, cancellationToken));
+
+    /// <summary>
+    /// Changes the password, given the current one. 400 with a "currentPassword" field error when it's
+    /// wrong, 403 for demo people.
+    /// </summary>
+    [HttpPost("change-password")]
+    [EnableRateLimiting(AuthRateLimiting.PolicyName)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        await authService.ChangePasswordAsync(CurrentUserId, request, cancellationToken);
+        return NoContent();
+    }
 }

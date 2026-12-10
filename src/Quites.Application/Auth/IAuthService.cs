@@ -30,6 +30,15 @@ public interface IAuthService
 
     Task<UserDto> GetProfileAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>Changes the current user's name.</summary>
+    Task<UserDto> UpdateProfileAsync(Guid userId, UpdateProfileRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Changes the password, knowing the current one (400 with a "currentPassword" error if it's wrong).
+    /// Demo people have no password to change.
+    /// </summary>
+    Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken cancellationToken);
+
     /// <summary>Creates a private copy of the demo data and logs in as its Alice.</summary>
     Task<AuthResponse> StartDemoAsync(CancellationToken cancellationToken);
 

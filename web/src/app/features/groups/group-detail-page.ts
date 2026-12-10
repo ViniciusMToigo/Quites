@@ -6,7 +6,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { filter, switchMap } from 'rxjs';
@@ -31,7 +30,6 @@ import { Notifier } from '../../shared/notifier';
     MatIconModule,
     MatMenuModule,
     MatProgressBarModule,
-    MatTooltipModule,
     TranslocoPipe,
     ExpensesPanel,
   ],
