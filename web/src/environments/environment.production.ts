@@ -4,5 +4,5 @@
  */
 export const environment = {
   authApiUrl: 'https://racha-auth.onrender.com/api',
-  apiUrl: 'https://racha-api.onrender.com/api',
+  apiUrl: 'https://racha-api-7lud.onrender.com/api',
 };

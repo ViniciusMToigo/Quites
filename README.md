@@ -200,7 +200,7 @@ The live version runs on free plans, all over HTTPS:
 | Piece | Where | Address |
 |---|---|---|
 | Auth API | Render web service (Docker) | https://racha-auth.onrender.com |
-| Expenses API | Render web service (Docker) | https://racha-api.onrender.com |
+| Expenses API | Render web service (Docker) | https://racha-api-7lud.onrender.com |
 | Web app | Render static site | https://racha-web.onrender.com |
 | Database | [Neon](https://neon.com) PostgreSQL | |
 
@@ -217,7 +217,7 @@ The live version runs on free plans, all over HTTPS:
    ```
 
 2. **Render:** **New → Blueprint**, connect this GitHub repository, paste the connection string into `ConnectionStrings__Racha` and click **Apply**. The first build takes a few minutes.
-3. Open `https://racha-auth.onrender.com/api/health` and `https://racha-api.onrender.com/api/health`; both should answer `Healthy`.
+3. Open `https://racha-auth.onrender.com/api/health` and `https://racha-api-7lud.onrender.com/api/health`; both should answer `Healthy`.
 
 If Render gives a service another address (the name was taken), update `web/src/environments/environment.production.ts` and `Cors__AllowedOrigins__3` in `render.yaml`. Every push to `main` redeploys what changed.
 
