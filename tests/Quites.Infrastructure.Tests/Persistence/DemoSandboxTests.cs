@@ -95,27 +95,4 @@ public class DemoSandboxTests(PostgresFixture fixture) : DatabaseTest(fixture)
         (await CountUsersAsync(old.DemoSandboxId!.Value)).Should().Be(0);
         (await CountUsersAsync(recent.DemoSandboxId!.Value)).Should().Be(3);
     }
-
-    [Fact]
-    public async Task LockLegacyDemoAccountsAsync_MakesThePublicPasswordStopWorking()
-    {
-        await using (var db = NewContext())
-        {
-            // Other tests share this database, so the legacy account may already exist from a previous run.
-            if (!await db.Users.AnyAsync(u => u.Email == "alice@racha.dev", Ct))
-            {
-                db.Users.Add(User.Create("Alice", "alice@racha.dev", _hasher.Hash("Demo123!")));
-                await db.SaveChangesAsync(Ct);
-            }
-        }
-
-        await using (var db = NewContext())
-        {
-            await new DemoSandbox(db, _hasher, TimeProvider.System).LockLegacyDemoAccountsAsync(Ct);
-        }
-
-        await using var check = NewContext();
-        var alice = await check.Users.SingleAsync(u => u.Email == "alice@racha.dev", Ct);
-        _hasher.Verify("Demo123!", alice.PasswordHash).Should().BeFalse();
-    }
 }

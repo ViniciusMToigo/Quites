@@ -15,9 +15,6 @@ public static class DemoData
     public const string EmailDomain = "demo.quites.dev";
     public const string TripGroupName = "Trip to Floripa";
     public const string ApartmentGroupName = "Apartment 42";
-
-    /// <summary>The fixed demo accounts of earlier versions, whose password was public.</summary>
-    public static readonly string[] LegacyEmails = ["alice@racha.dev", "bob@racha.dev", "carol@racha.dev"];
 }
 
 /// <summary>
@@ -78,25 +75,6 @@ public sealed class DemoSandbox(QuitesDbContext db, IPasswordHasher passwordHash
         }
 
         return sandboxIds.Count;
-    }
-
-    /// <summary>
-    /// Earlier versions had fixed demo accounts with the password on the login page. Their password is
-    /// replaced by a random one, so nobody can log in with it any more. Their data is left untouched.
-    /// </summary>
-    public async Task LockLegacyDemoAccountsAsync(CancellationToken cancellationToken)
-    {
-        var legacy = await db.Users
-            .Where(u => DemoData.LegacyEmails.Contains(u.Email))
-            .ToListAsync(cancellationToken);
-        if (legacy.Count == 0 || !passwordHasher.Verify("Demo123!", legacy[0].PasswordHash))
-        {
-            return;
-        }
-
-        var lockedHash = passwordHasher.Hash(RandomSecret());
-        legacy.ForEach(user => user.ChangePasswordHash(lockedHash));
-        await db.SaveChangesAsync(cancellationToken);
     }
 
     private static string RandomSecret() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));

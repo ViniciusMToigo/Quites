@@ -3,6 +3,6 @@
  * If Render gives a service a different address, update it here.
  */
 export const environment = {
-  authApiUrl: 'https://racha-auth.onrender.com/api',
-  apiUrl: 'https://racha-api-7lud.onrender.com/api',
+  authApiUrl: 'https://quites-auth.onrender.com/api',
+  apiUrl: 'https://quites-api.onrender.com/api',
 };

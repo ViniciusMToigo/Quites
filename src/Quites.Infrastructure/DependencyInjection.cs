@@ -43,17 +43,12 @@ public static class DependencyInjection
         return services;
     }
 
-    /// <summary>
-    /// Applies pending migrations, and locks the fixed demo accounts of earlier versions
-    /// (their password was public; see <see cref="DemoSandbox.LockLegacyDemoAccountsAsync"/>).
-    /// </summary>
+    /// <summary>Applies pending migrations.</summary>
     public static async Task InitializeDatabaseAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
     {
         await using var scope = services.CreateAsyncScope();
 
         var db = scope.ServiceProvider.GetRequiredService<QuitesDbContext>();
         await db.Database.MigrateAsync(cancellationToken);
-
-        await scope.ServiceProvider.GetRequiredService<DemoSandbox>().LockLegacyDemoAccountsAsync(cancellationToken);
     }
 }

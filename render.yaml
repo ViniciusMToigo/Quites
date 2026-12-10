@@ -5,13 +5,10 @@
 # Free web services sleep after 15 minutes without requests; the next request wakes them up
 # in about a minute.
 
-# The services keep the project's original name (racha-*): on Render the name is part of the
-# address, so renaming them would mean new services with new URLs.
-
 services:
   # Issues JWTs. Owns the secrets; the Expenses API copies them from here.
   - type: web
-    name: racha-auth
+    name: quites-auth
     runtime: docker
     plan: free
     region: ohio
@@ -32,14 +29,14 @@ services:
         generateValue: true
       # Added to the origins in appsettings.json (local web, Android and iOS app).
       - key: Cors__AllowedOrigins__3
-        value: https://racha-web.onrender.com
+        value: https://quites-web.onrender.com
       # Trust Render's proxy headers, so the login rate limit sees each client's real IP.
       - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
         value: "true"
 
   # Groups, expenses and balances. Applies the database migrations on startup.
   - type: web
-    name: racha-api
+    name: quites-api
     runtime: docker
     plan: free
     region: ohio
@@ -54,16 +51,16 @@ services:
       - key: ConnectionStrings__Quites
         fromService:
           type: web
-          name: racha-auth
+          name: quites-auth
           envVarKey: ConnectionStrings__Quites
       # Must be the key the Auth API signs with.
       - key: Jwt__SigningKey
         fromService:
           type: web
-          name: racha-auth
+          name: quites-auth
           envVarKey: Jwt__SigningKey
       - key: Cors__AllowedOrigins__3
-        value: https://racha-web.onrender.com
+        value: https://quites-web.onrender.com
       - key: Database__MigrateOnStartup
         value: "true"
       - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
@@ -71,7 +68,7 @@ services:
 
   # The Angular app, served from Render's CDN.
   - type: web
-    name: racha-web
+    name: quites-web
     runtime: static
     rootDir: web
     buildCommand: npm ci && npm run build
