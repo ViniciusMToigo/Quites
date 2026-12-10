@@ -63,20 +63,26 @@
       </mat-form-field>
 
       <section class="split" [attr.aria-label]="'expenses.split.title' | transloco">
-        <span class="split-title">{{ 'expenses.split.title' | transloco }}</span>
-        <mat-button-toggle-group
-          class="methods"
-          hideSingleSelectionIndicator
-          [value]="method()"
-          (change)="setMethod($event.value)"
-          [attr.aria-label]="'expenses.split.title' | transloco"
-        >
-          @for (option of methods; track option) {
-            <mat-button-toggle [value]="option">
-              {{ 'expenses.split.methods.' + option | transloco }}
-            </mat-button-toggle>
-          }
-        </mat-button-toggle-group>
+        <mat-form-field>
+          <mat-label>{{ 'expenses.split.title' | transloco }}</mat-label>
+          <mat-select
+            panelClass="split-methods"
+            [value]="method()"
+            (selectionChange)="setMethod($event.value)"
+          >
+            <mat-select-trigger>
+              {{ 'expenses.split.methods.' + method() | transloco }}
+            </mat-select-trigger>
+            @for (option of methods; track option) {
+              <mat-option [value]="option">
+                <span class="method-name">{{
+                  'expenses.split.methods.' + option | transloco
+                }}</span>
+                <span class="method-hint">{{ 'expenses.split.hints.' + option | transloco }}</span>
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
 
         <ul class="people">
           @for (row of rows(); track row.userId) {
@@ -92,7 +98,7 @@
                     min="0"
                     [step]="method() === 'Exact' ? step : '0.01'"
                     [value]="row.value ?? ''"
-                    (input)="setValue(row.userId, $any($event.target).value)"
+                    (input)="setValue(row.userId, $any($event.target))"
                     [attr.aria-label]="
                       'expenses.split.valueFor' | transloco: { name: nameOf(row.userId) }
                     "

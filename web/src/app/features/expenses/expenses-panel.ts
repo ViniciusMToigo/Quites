@@ -53,9 +53,20 @@ export class ExpensesPanel {
     stream: ({ params: groupId }) => this.expensesApi.list(groupId),
   });
 
-  protected readonly total = computed(() =>
-    this.expenses.hasValue() ? this.expenses.value().reduce((sum, e) => sum + e.amount, 0) : 0,
-  );
+  /** The group's balances, to show how much the current user is owed or owes. */
+  protected readonly balances = rxResource({
+    params: () => (this.group().currency ? this.group().id : undefined),
+    stream: ({ params: groupId }) => this.expensesApi.balances(groupId),
+  });
+
+  /** Positive: the current user gets money back. Negative: they owe. Null while loading. */
+  protected readonly myBalance = computed(() => {
+    if (!this.balances.hasValue()) {
+      return null;
+    }
+    const me = this.auth.currentUser()?.id;
+    return this.balances.value().balances.find((b) => b.userId === me)?.amount ?? 0;
+  });
 
   private readonly memberNames = computed(
     () => new Map(this.group().members.map((member) => [member.id, member.name])),
@@ -70,10 +81,18 @@ export class ExpensesPanel {
     );
   }
 
-  /** What the current user owes for this expense, or null if they don't take part in it. */
-  protected myShare(expense: Expense): number | null {
+  /**
+   * What this expense means for the current user: positive if they paid and get money back,
+   * negative if someone else paid their part, zero if it evens out, null if they're not in it.
+   */
+  protected myNet(expense: Expense): number | null {
     const me = this.auth.currentUser()?.id;
-    return expense.shares.find((share) => share.userId === me)?.amount ?? null;
+    const share = expense.shares.find((s) => s.userId === me)?.amount;
+    if (expense.paidByUserId === me) {
+      // Rounded to cents: 100.3 - 50.15 is 50.149999… in floating point.
+      return Math.round((expense.amount - (share ?? 0)) * 100) / 100;
+    }
+    return share === undefined ? null : -share;
   }
 
   /**
@@ -165,6 +184,7 @@ export class ExpensesPanel {
 
   private done(key: string): void {
     this.expenses.reload();
+    this.balances.reload();
     this.snackBar.open(this.language.translate(key), undefined, { duration: 3000 });
   }
 

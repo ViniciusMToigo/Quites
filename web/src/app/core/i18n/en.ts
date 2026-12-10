@@ -125,7 +125,18 @@ export const en = {
     alreadyMember: 'This person is already in the group.',
   },
   expenses: {
-    total: 'Total spent',
+    balance: {
+      getBack: 'You get back {{ amount }}',
+      owe: 'You owe {{ amount }}',
+      settled: 'You are settled up in this group',
+    },
+    mine: {
+      getBack: 'you get back',
+      owe: 'you owe',
+      even: 'nothing to settle',
+      none: 'you are not part of it',
+    },
+    totalOf: 'Total {{ amount }}',
     add: 'Add expense',
     loading: 'Loading expenses',
     empty: 'No expenses yet. Add the first one!',
@@ -133,9 +144,7 @@ export const en = {
     needsCurrencyMember:
       'The group’s manager needs to choose its currency before expenses can be added.',
     paidBy: 'Paid by {{ name }}',
-    yourShare: 'Your share: {{ amount }}',
     formerMember: 'Former member',
-    notInSplit: 'You are not part of it',
     splitBy: {
       Some: 'split among {{ count }}',
       Exact: 'split by amounts',
@@ -146,9 +155,15 @@ export const en = {
       title: 'Split',
       methods: {
         Equal: 'Equally',
-        Exact: 'Amounts',
-        Percentage: '%',
-        Shares: 'Shares',
+        Exact: 'By amounts',
+        Percentage: 'By percentage',
+        Shares: 'By shares',
+      },
+      hints: {
+        Equal: 'The same for everyone',
+        Exact: 'How much each person owes',
+        Percentage: 'Each person’s %',
+        Shares: 'E.g. a couple 2, a single person 1',
       },
       sharesUnit: 'shares',
       valueFor: 'Value for {{ name }}',

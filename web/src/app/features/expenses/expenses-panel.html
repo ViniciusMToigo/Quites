@@ -12,9 +12,23 @@
   </div>
 } @else {
   <div class="toolbar">
-    <div class="total">
-      <span class="label">{{ 'expenses.total' | transloco }}</span>
-      <span class="value">{{ total() | money: group().currency }}</span>
+    @let balance = myBalance();
+    <div
+      class="my-balance"
+      [class.receive]="balance !== null && balance > 0"
+      [class.pay]="balance !== null && balance < 0"
+    >
+      @if (balance === null) {
+        <span class="placeholder" aria-hidden="true">&nbsp;</span>
+      } @else if (balance > 0) {
+        {{
+          'expenses.balance.getBack' | transloco: { amount: (balance | money: group().currency) }
+        }}
+      } @else if (balance < 0) {
+        {{ 'expenses.balance.owe' | transloco: { amount: (-balance | money: group().currency) } }}
+      } @else {
+        {{ 'expenses.balance.settled' | transloco }}
+      }
     </div>
     <button mat-flat-button type="button" (click)="add()">
       <mat-icon>add</mat-icon>
@@ -43,6 +57,12 @@
           <div class="info">
             <span class="description">{{ expense.description }}</span>
             <span class="meta">
+              {{
+                'expenses.totalOf'
+                  | transloco: { amount: (expense.amount | money: group().currency) }
+              }}
+            </span>
+            <span class="meta">
               {{ expense.date | date: 'mediumDate' : undefined : language.locale() }} ·
               {{ 'expenses.paidBy' | transloco: { name: payerName(expense) } }}
               @if (splitLabel(expense); as label) {
@@ -50,42 +70,49 @@
               }
             </span>
           </div>
-          <div class="amounts">
-            <span class="amount">{{ expense.amount | money: group().currency }}</span>
-            <span class="share">
-              @let share = myShare(expense);
-              @if (share !== null) {
-                {{
-                  'expenses.yourShare' | transloco: { amount: (share | money: group().currency) }
-                }}
+          <div class="side">
+            @let net = myNet(expense);
+            <div
+              class="mine"
+              [class.receive]="net !== null && net > 0"
+              [class.pay]="net !== null && net < 0"
+            >
+              @if (net === null) {
+                <span class="label">{{ 'expenses.mine.none' | transloco }}</span>
+              } @else if (net > 0) {
+                <span class="label">{{ 'expenses.mine.getBack' | transloco }}</span>
+                <span class="value">{{ net | money: group().currency }}</span>
+              } @else if (net < 0) {
+                <span class="label">{{ 'expenses.mine.owe' | transloco }}</span>
+                <span class="value">{{ -net | money: group().currency }}</span>
               } @else {
-                {{ 'expenses.notInSplit' | transloco }}
+                <span class="label">{{ 'expenses.mine.even' | transloco }}</span>
               }
-            </span>
-          </div>
-          <div class="actions">
-            <button
-              mat-icon-button
-              type="button"
-              (click)="edit(expense)"
-              [matTooltip]="'expenses.edit' | transloco"
-              [attr.aria-label]="
-                'expenses.editNamed' | transloco: { description: expense.description }
-              "
-            >
-              <mat-icon>edit</mat-icon>
-            </button>
-            <button
-              mat-icon-button
-              type="button"
-              (click)="remove(expense)"
-              [matTooltip]="'common.delete' | transloco"
-              [attr.aria-label]="
-                'expenses.deleteNamed' | transloco: { description: expense.description }
-              "
-            >
-              <mat-icon>delete</mat-icon>
-            </button>
+            </div>
+            <div class="actions">
+              <button
+                mat-icon-button
+                type="button"
+                (click)="edit(expense)"
+                [matTooltip]="'expenses.edit' | transloco"
+                [attr.aria-label]="
+                  'expenses.editNamed' | transloco: { description: expense.description }
+                "
+              >
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button
+                mat-icon-button
+                type="button"
+                (click)="remove(expense)"
+                [matTooltip]="'common.delete' | transloco"
+                [attr.aria-label]="
+                  'expenses.deleteNamed' | transloco: { description: expense.description }
+                "
+              >
+                <mat-icon>delete</mat-icon>
+              </button>
+            </div>
           </div>
         </li>
       }

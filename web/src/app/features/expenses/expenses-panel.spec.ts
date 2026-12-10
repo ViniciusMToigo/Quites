@@ -25,7 +25,8 @@ describe('ExpensesPanel', () => {
     ],
   };
 
-  async function renderWith(expenses: Expense[], group = TRIP) {
+  /** Alice's balance in the group: positive, she gets money back; negative, she owes. */
+  async function renderWith(expenses: Expense[], group = TRIP, aliceBalance = 0) {
     localStorage.setItem('quites.session', JSON.stringify(sessionFor(ALICE)));
     TestBed.configureTestingModule({
       imports: [ExpensesPanel],
@@ -42,6 +43,16 @@ describe('ExpensesPanel', () => {
     TestBed.tick();
 
     httpTesting.expectOne(`${TEST_CONFIG.apiUrl}/groups/${TRIP.id}/expenses`).flush(expenses);
+    if (group.currency) {
+      httpTesting.expectOne(`${TEST_CONFIG.apiUrl}/groups/${TRIP.id}/balances`).flush({
+        groupId: TRIP.id,
+        balances: [
+          { userId: ALICE.id, name: 'Alice', amount: aliceBalance },
+          { userId: BOB.id, name: 'Bob', amount: -aliceBalance },
+        ],
+        suggestedTransfers: [],
+      });
+    }
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
@@ -51,17 +62,37 @@ describe('ExpensesPanel', () => {
     localStorage.clear();
   });
 
-  it('lists expenses with the payer, the total and the current user share', async () => {
+  it('lists expenses with the payer, the total and what each means for the current user', async () => {
     const element = await renderWith([
       dinner,
-      { ...dinner, id: 'e2', description: 'Taxi', amount: 30, shares: [] },
+      { ...dinner, id: 'e2', description: 'Groceries', paidByUserId: ALICE.id },
+      { ...dinner, id: 'e3', description: 'Taxi', amount: 30, shares: [] },
     ]);
 
     const items = element.querySelectorAll('.expense');
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(3);
     expect(items[0].textContent).toContain('Paid by Bob');
-    expect(items[0].textContent).toContain('Your share: R$45.00');
-    expect(element.querySelector('.total .value')!.textContent).toContain('R$120.00');
+    expect(items[0].textContent).toContain('Total R$90.00');
+    // Bob paid: Alice owes her R$45 share (red).
+    expect(items[0].querySelector('.mine.pay')!.textContent).toContain('you owe');
+    expect(items[0].querySelector('.mine')!.textContent).toContain('R$45.00');
+    // Alice paid: she gets back Bob's R$45 (green).
+    expect(items[1].querySelector('.mine.receive')!.textContent).toContain('you get back');
+    expect(items[1].querySelector('.mine')!.textContent).toContain('R$45.00');
+    expect(items[2].querySelector('.mine')!.textContent).toContain('you are not part of it');
+  });
+
+  it.each([
+    [30, 'You get back R$30.00', 'receive'],
+    [-12.5, 'You owe R$12.50', 'pay'],
+    [0, 'You are settled up in this group', null],
+  ])('shows the current user balance in the group (%s)', async (balance, text, cssClass) => {
+    const element = await renderWith([], TRIP, balance);
+
+    const shown = element.querySelector('.my-balance')!;
+    expect(shown.textContent).toContain(text);
+    expect(shown.classList.contains('receive')).toBe(cssClass === 'receive');
+    expect(shown.classList.contains('pay')).toBe(cssClass === 'pay');
   });
 
   it('says how an expense was split unless it is equal among everyone, and when you are left out', async () => {
@@ -89,14 +120,13 @@ describe('ExpensesPanel', () => {
     expect(items[0].textContent).not.toContain('split');
     expect(items[1].textContent).toContain('split by percentage');
     expect(items[2].textContent).toContain('split among 1');
-    expect(items[2].textContent).toContain('You are not part of it');
+    expect(items[2].textContent).toContain('you are not part of it');
   });
 
   it('shows an empty state when there are no expenses', async () => {
     const element = await renderWith([]);
 
     expect(element.textContent).toContain('No expenses yet');
-    expect(element.querySelector('.total .value')!.textContent).toContain('R$0.00');
   });
 
   it('asks for the currency before any expense can be added', async () => {
@@ -115,6 +145,8 @@ describe('ExpensesPanel', () => {
 describe('ExpensesPanel dialog results', () => {
   let httpTesting: HttpTestingController;
   const expensesUrl = `${TEST_CONFIG.apiUrl}/groups/${TRIP.id}/expenses`;
+  const balancesUrl = `${TEST_CONFIG.apiUrl}/groups/${TRIP.id}/balances`;
+  const noBalances = { groupId: TRIP.id, balances: [], suggestedTransfers: [] };
 
   async function renderWithDialogResult(result: unknown) {
     localStorage.setItem('quites.session', JSON.stringify(sessionFor(ALICE)));
@@ -133,6 +165,7 @@ describe('ExpensesPanel dialog results', () => {
     fixture.componentRef.setInput('group', TRIP);
     TestBed.tick();
     httpTesting.expectOne({ method: 'GET', url: expensesUrl }).flush([]);
+    httpTesting.expectOne({ method: 'GET', url: balancesUrl }).flush(noBalances);
     await fixture.whenStable();
 
     const addButton = Array.from(
@@ -171,5 +204,6 @@ describe('ExpensesPanel dialog results', () => {
     post.flush({ ...request, id: 'e1', groupId: TRIP.id, splitMethod: 'Equal', shares: [] });
     TestBed.tick(); // the list reloads after a successful save
     httpTesting.expectOne({ method: 'GET', url: expensesUrl }).flush([]);
+    httpTesting.expectOne({ method: 'GET', url: balancesUrl }).flush(noBalances);
   });
 });

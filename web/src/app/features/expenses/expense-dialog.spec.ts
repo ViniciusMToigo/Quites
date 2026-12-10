@@ -1,4 +1,6 @@
-import { TestBed } from '@angular/core/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { ALICE, BOB } from '../../../testing/test-config';
 import { ExpenseDialog, ExpenseDialogData, todayIso } from './expense-dialog';
@@ -18,9 +20,11 @@ describe('ExpenseDialog', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement, close };
   }
 
-  function clickToggle(element: HTMLElement, label: string): void {
-    const toggles = element.querySelectorAll<HTMLButtonElement>('mat-button-toggle button');
-    [...toggles].find((button) => button.textContent!.trim() === label)!.click();
+  async function chooseMethod(fixture: ComponentFixture<ExpenseDialog>, label: string) {
+    const select = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatSelectHarness.with({ ancestor: '.split' }),
+    );
+    await select.clickOptions({ text: new RegExp(`^${label}`) });
   }
 
   function type(element: HTMLElement, selector: string, value: string): void {
@@ -63,7 +67,7 @@ describe('ExpenseDialog', () => {
 
     type(element, 'input[formControlName=description]', 'Electricity');
     type(element, 'input[formControlName=amount]', '250');
-    clickToggle(element, '%');
+    await chooseMethod(fixture, 'By percentage');
     await fixture.whenStable();
     const values = element.querySelectorAll<HTMLInputElement>('.value input');
     expect([...values].map((input) => input.value)).toEqual(['50', '50']);
@@ -92,6 +96,41 @@ describe('ExpenseDialog', () => {
           participants: [
             { userId: ALICE.id, value: 40 },
             { userId: BOB.id, value: 60 },
+          ],
+        },
+      }),
+    );
+  });
+
+  it('caps an amount at what is left of the total', async () => {
+    const { fixture, element, close } = await render({
+      members: [ALICE, BOB],
+      currency: 'BRL',
+      defaultPayerId: ALICE.id,
+    });
+
+    type(element, 'input[formControlName=description]', 'Dinner');
+    type(element, 'input[formControlName=amount]', '100');
+    await chooseMethod(fixture, 'By amounts');
+    const values = element.querySelectorAll<HTMLInputElement>('.value input');
+    expect([...values].map((input) => input.value)).toEqual(['', '']);
+
+    type(element, '.people li:nth-child(1) .value input', '150');
+    expect(values[0].value).toBe('100');
+
+    type(element, '.people li:nth-child(1) .value input', '70');
+    type(element, '.people li:nth-child(2) .value input', '45.5');
+    await fixture.whenStable();
+    expect(values[1].value).toBe('30');
+
+    element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+    expect(close).toHaveBeenCalledWith(
+      expect.objectContaining({
+        split: {
+          method: 'Exact',
+          participants: [
+            { userId: ALICE.id, value: 70 },
+            { userId: BOB.id, value: 30 },
           ],
         },
       }),

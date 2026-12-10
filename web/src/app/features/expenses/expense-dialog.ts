@@ -3,7 +3,6 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -37,7 +36,6 @@ export interface ExpenseDialogData {
     ReactiveFormsModule,
     MatDialogModule,
     MatButtonModule,
-    MatButtonToggleModule,
     MatCheckboxModule,
     MatFormFieldModule,
     MatInputModule,
@@ -139,14 +137,9 @@ export class ExpenseDialog {
   /** Switching method keeps who takes part and fills in a sensible starting value for each. */
   protected setMethod(method: SplitMethod): void {
     this.method.set(method);
-    // Percentages start even (33.34 / 33.33 / 33.33), amounts start as an equal split of the total.
-    const base = method === 'Percentage' ? 100 : toNumber(this.amount());
-    const even = previewSplit(
-      base,
-      'Equal',
-      this.rows(),
-      method === 'Exact' ? this.digits : 2,
-    ).amounts;
+    // Percentages start even (33.34 / 33.33 / 33.33). Amounts start empty: each one is capped at what
+    // is left of the total, so pre-filled amounts would leave no room to type.
+    const even = previewSplit(100, 'Equal', this.rows(), 2).amounts;
 
     this.rows.update((rows) =>
       rows.map((row) => {
@@ -157,7 +150,6 @@ export class ExpenseDialog {
           case 'Shares':
             return { ...row, value: 1 };
           case 'Percentage':
-          case 'Exact':
             return { ...row, value: even?.get(row.userId) ?? null };
           default:
             return { ...row, value: null };
@@ -180,13 +172,33 @@ export class ExpenseDialog {
     );
   }
 
-  protected setValue(userId: string, text: string): void {
-    const value = text.trim() === '' ? null : Number(text);
+  protected setValue(userId: string, input: HTMLInputElement): void {
+    const typed = input.value.trim() === '' ? null : Number(input.value);
+    let value = typed !== null && Number.isFinite(typed) ? typed : null;
+
+    // An amount can't go past what is left of the total: it becomes the most it can be.
+    const max = this.method() === 'Exact' ? this.amountLeftFor(userId) : null;
+    if (value !== null && max !== null && value > max) {
+      value = max;
+      input.value = String(max);
+    }
+
     this.rows.update((rows) =>
-      rows.map((row) =>
-        row.userId === userId ? { ...row, value: Number.isFinite(value) ? value : null } : row,
-      ),
+      rows.map((row) => (row.userId === userId ? { ...row, value } : row)),
     );
+  }
+
+  /** The total minus what the others taking part already have, or null while the total is invalid. */
+  private amountLeftFor(userId: string): number | null {
+    const total = toNumber(this.amount());
+    if (total === null || total <= 0) {
+      return null;
+    }
+    const units = 10 ** this.digits;
+    const others = this.rows()
+      .filter((row) => row.included && row.userId !== userId)
+      .reduce((sum, row) => sum + Math.round((row.value ?? 0) * units), 0);
+    return Math.max(0, Math.round(total * units) - others) / units;
   }
 
   protected save(): void {

@@ -19,17 +19,6 @@
 .split {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.split-title {
-  font: var(--mat-sys-title-small);
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.methods {
-  align-self: flex-start;
-  flex-wrap: wrap;
 }
 
 .people {
@@ -97,4 +86,16 @@
 
 .problem.error {
   color: var(--mat-sys-error);
+}
+
+/* The options panel is rendered outside the dialog, so these styles must reach it. */
+::ng-deep .split-methods .mat-mdc-option .mdc-list-item__primary-text {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+}
+
+::ng-deep .split-methods .method-hint {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
 }
