@@ -1,12 +1,12 @@
-# Racha
+# Quites
 
-> *"Rachar a conta"* is Brazilian slang for splitting the bill.
+> *"Estar quites"* is Brazilian Portuguese for being even: nobody owes anybody anything.
 
-Racha is a simplified Splitwise. People in a group (a trip, a shared flat) record the expenses each one paid, and the app works out who owes whom and the fewest payments that settle everyone up.
+Quites is a simplified Splitwise. People in a group (a trip, a shared flat) record the expenses each one paid, and the app works out who owes whom and the fewest payments that settle everyone up.
 
 It was built as a technical exercise: a .NET 8 backend following **Clean Architecture** and **TDD**, two ASP.NET Core Web APIs, PostgreSQL and an **Angular** frontend that also runs as an **Android app** through Capacitor.
 
-[![CI](https://github.com/ViniciusMToigo/Racha/actions/workflows/ci.yml/badge.svg)](https://github.com/ViniciusMToigo/Racha/actions/workflows/ci.yml)
+[![CI](https://github.com/ViniciusMToigo/Quites/actions/workflows/ci.yml/badge.svg)](https://github.com/ViniciusMToigo/Quites/actions/workflows/ci.yml)
 
 <p align="center">
   <img src="docs/images/expenses-desktop.png" alt="Expenses of the Trip to Floripa group" width="68%">
@@ -68,18 +68,18 @@ It was built as a technical exercise: a .NET 8 backend following **Clean Archite
 docker compose up -d
 ```
 
-PostgreSQL 16 runs on `localhost:5432` (database `racha`, user `racha`, password `racha_dev_password`, local development only).
+PostgreSQL 16 runs on `localhost:5432` (database `quites`, user `quites`, password `quites_dev_password`, local development only).
 
 ### 2. Run the two APIs
 
 In two terminals, from the repository root:
 
 ```bash
-dotnet run --project src/Racha.Api        # Expenses API on http://localhost:5080
-dotnet run --project src/Racha.Auth.Api   # Auth API     on http://localhost:5090
+dotnet run --project src/Quites.Api        # Expenses API on http://localhost:5080
+dotnet run --project src/Quites.Auth.Api   # Auth API     on http://localhost:5090
 ```
 
-On startup in Development, **Racha.Api applies the EF Core migrations**. Start it at least once before using the Auth API.
+On startup in Development, **Quites.Api applies the EF Core migrations**. Start it at least once before using the Auth API.
 
 ### 3. Run the frontend
 
@@ -125,15 +125,15 @@ To use the **local APIs** (`cap:android:local` or live reload), start the databa
    ```powershell
    # PowerShell
    $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-   & $adb shell pm grant dev.racha.app android.permission.ACCESS_LOCAL_NETWORK
-   & $adb shell am force-stop dev.racha.app
+   & $adb shell pm grant dev.quites.app android.permission.ACCESS_LOCAL_NETWORK
+   & $adb shell am force-stop dev.quites.app
    ```
 
    ```bash
    # Git Bash
    ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"
-   "$ADB" shell pm grant dev.racha.app android.permission.ACCESS_LOCAL_NETWORK
-   "$ADB" shell am force-stop dev.racha.app
+   "$ADB" shell pm grant dev.quites.app android.permission.ACCESS_LOCAL_NETWORK
+   "$ADB" shell am force-stop dev.quites.app
    ```
 
 The app runs a copy of the Angular build. After changing the Angular code, run the `cap:android` script again, or use live reload.
@@ -186,7 +186,7 @@ To change the icon, edit the SVGs, render them to the PNGs next to them (1024×1
 |---|---|
 | "Cannot reach the server" in the app | Restart both APIs: CORS origins are read only at startup. Then open `http://10.0.2.2:5090/api/health` in the emulator's Chrome; it should return `Healthy`. |
 | `net::ERR_LOCAL_NETWORK_PERMISSION_MISSING` | Run the `pm grant` command above. Uninstalling the app or wiping the emulator resets it. |
-| Finding the real error | In desktop Chrome, open `chrome://inspect`, click **inspect** under the Racha app and check the **Console**. |
+| Finding the real error | In desktop Chrome, open `chrome://inspect`, click **inspect** under the Quites app and check the **Console**. |
 
 ### iOS
 
@@ -196,7 +196,7 @@ The Capacitor configuration is ready for iOS, but the iOS project can only be ge
 
 ## Deploy (Render + Neon)
 
-The live version runs on free plans, all over HTTPS:
+The live version runs on free plans, all over HTTPS. The Render services keep their original `racha-*` names, because a service's name is part of its address:
 
 | Piece | Where | Address |
 |---|---|---|
@@ -219,7 +219,7 @@ The live version runs on free plans, all over HTTPS:
    Host=ep-xxxx.us-east-2.aws.neon.tech;Database=neondb;Username=neondb_owner;Password=...;SSL Mode=Require
    ```
 
-2. **Render:** **New → Blueprint**, connect this GitHub repository, paste the connection string into `ConnectionStrings__Racha` and click **Apply**. The first build takes a few minutes.
+2. **Render:** **New → Blueprint**, connect this GitHub repository, paste the connection string into `ConnectionStrings__Quites` and click **Apply**. The first build takes a few minutes.
 3. Open `https://racha-auth.onrender.com/api/health` and `https://racha-api-7lud.onrender.com/api/health`; both should answer `Healthy`.
 
 If Render gives a service another address (the name was taken), update `web/src/environments/environment.production.ts` and `Cors__AllowedOrigins__3` in `render.yaml`. Every push to `main` redeploys what changed.
@@ -231,13 +231,13 @@ If Render gives a service another address (the name was taken), update `web/src/
 
   ```bash
   dotnet tool restore
-  dotnet ef migrations add AddGroupCurrency --project src/Racha.Infrastructure --startup-project src/Racha.Api
+  dotnet ef migrations add AddGroupCurrency --project src/Quites.Infrastructure --startup-project src/Quites.Api
   ```
 
 - **Settings and secrets:** in each service's **Environment** tab on Render, or in `render.yaml` for values that aren't secret.
 - **Mobile app:** it carries its own copy of the web app, so it needs a new build (`npm run cap:android`), and later a new store release.
 
-To run the API images locally: `docker build -f src/Racha.Api/Dockerfile .` (same for `Racha.Auth.Api`), with the settings above as environment variables.
+To run the API images locally: `docker build -f src/Quites.Api/Dockerfile .` (same for `Quites.Auth.Api`), with the settings above as environment variables.
 
 ---
 
@@ -248,9 +248,9 @@ Click **"Try the demo"** on the login page: no account or password needed. The A
 - **"Trip to Floripa"**: Alice, Bob and Carol, created by Alice, 4 expenses, and a payment from Carol to Alice.
 - **"Apartment 42"**: Bob and Alice, created by Bob, 2 expenses.
 
-A banner shows the app is in demo mode. Everything done there stays in that copy: other visitors never see it, and **logging out deletes it**. Copies of visitors who leave without logging out are deleted after 6 hours. Demo people are sealed off: a visitor can't add real users to a demo group, and real users can't add demo people (see `DemoSandbox` in `Racha.Infrastructure`).
+A banner shows the app is in demo mode. Everything done there stays in that copy: other visitors never see it, and **logging out deletes it**. Copies of visitors who leave without logging out are deleted after 6 hours. Demo people are sealed off: a visitor can't add real users to a demo group, and real users can't add demo people (see `DemoSandbox` in `Quites.Infrastructure`).
 
-To start over with a clean database: `docker compose down -v && docker compose up -d`, then restart Racha.Api.
+To start over with a clean database: `docker compose down -v && docker compose up -d`, then restart Quites.Api.
 
 ---
 
@@ -261,13 +261,13 @@ To start over with a clean database: `docker compose down -v && docker compose u
 ```mermaid
 flowchart LR
     subgraph Presentation
-        AuthApi[Racha.Auth.Api<br/>register, login, me]
-        Api[Racha.Api<br/>groups, expenses, balances]
-        Web[Racha.Web.Common<br/>JWT, errors, CORS, Swagger]
+        AuthApi[Quites.Auth.Api<br/>register, login, me]
+        Api[Quites.Api<br/>groups, expenses, balances]
+        Web[Quites.Web.Common<br/>JWT, errors, CORS, Swagger]
     end
-    Infra[Racha.Infrastructure<br/>EF Core, PostgreSQL,<br/>repositories, PBKDF2, JWT]
-    App[Racha.Application<br/>use cases, DTOs,<br/>validation, interfaces]
-    Domain[Racha.Domain<br/>entities and business rules]
+    Infra[Quites.Infrastructure<br/>EF Core, PostgreSQL,<br/>repositories, PBKDF2, JWT]
+    App[Quites.Application<br/>use cases, DTOs,<br/>validation, interfaces]
+    Domain[Quites.Domain<br/>entities and business rules]
 
     AuthApi --> Web
     Api --> Web
@@ -281,20 +281,20 @@ Dependencies only point inwards. **Domain** has no dependencies at all. **Applic
 
 | Project | Responsibility |
 |---|---|
-| `Racha.Domain` | Entities (`User`, `Group`, `Expense`) and pure business rules: `EqualSplitter` (split to the cent), `BalanceCalculator` (net balances), `DebtSimplifier` (suggested payments). |
-| `Racha.Application` | Use cases (`AuthService`, `GroupService`, `ExpenseService`, `BalanceService`), DTOs, FluentValidation validators, authorization rules (who can see or change what) and application exceptions. |
-| `Racha.Infrastructure` | EF Core `DbContext` and mappings, migrations, repositories, PBKDF2 password hashing, JWT issuing, demo copies. |
-| `Racha.Web.Common` | Shared web plumbing for both APIs: JWT validation, exception to ProblemDetails mapping, CORS, Swagger, base controller. |
-| `Racha.Auth.Api` | Identity provider: issues tokens. |
-| `Racha.Api` | Resource server: validates tokens and serves groups, expenses and balances. |
+| `Quites.Domain` | Entities (`User`, `Group`, `Expense`) and pure business rules: `EqualSplitter` (split to the cent), `BalanceCalculator` (net balances), `DebtSimplifier` (suggested payments). |
+| `Quites.Application` | Use cases (`AuthService`, `GroupService`, `ExpenseService`, `BalanceService`), DTOs, FluentValidation validators, authorization rules (who can see or change what) and application exceptions. |
+| `Quites.Infrastructure` | EF Core `DbContext` and mappings, migrations, repositories, PBKDF2 password hashing, JWT issuing, demo copies. |
+| `Quites.Web.Common` | Shared web plumbing for both APIs: JWT validation, exception to ProblemDetails mapping, CORS, Swagger, base controller. |
+| `Quites.Auth.Api` | Identity provider: issues tokens. |
+| `Quites.Api` | Resource server: validates tokens and serves groups, expenses and balances. |
 | `web/` | Angular 22 frontend. |
 
 ### Two APIs: identity provider and resource server
 
 The exercise asks for a second API for users and login. The split also follows a common real-world pattern:
 
-- **Racha.Auth.Api** knows about passwords and *issues* JWTs.
-- **Racha.Api** never sees a password. It only *validates* JWTs and serves the business data.
+- **Quites.Auth.Api** knows about passwords and *issues* JWTs.
+- **Quites.Api** never sees a password. It only *validates* JWTs and serves the business data.
 
 Both read the same `Jwt` settings. In this exercise they share one database and a symmetric key; see the [trade-offs](#design-decisions-and-trade-offs) for how this would change in production.
 
@@ -416,11 +416,11 @@ cd web && npm run test:ci         # frontend, single run
 
 | Project | Kind | What it covers |
 |---|---|---|
-| `Racha.Domain.Tests` (94) | unit | splitting to the cent, balances, debt simplification, entity invariants |
-| `Racha.Application.Tests` (97) | unit, NSubstitute fakes | use cases, authorization rules, validators |
-| `Racha.Infrastructure.Tests` (37) | integration, **real PostgreSQL via Testcontainers** | mappings, repositories, cascades, unique e-mail, demo copies (create, delete, clean up); PBKDF2 and JWT unit tests |
-| `Racha.Auth.Api.Tests` (13) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | status codes, ProblemDetails, tokens, login rate limit |
-| `Racha.Api.Tests` (25) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, production startup |
+| `Quites.Domain.Tests` (94) | unit | splitting to the cent, balances, debt simplification, entity invariants |
+| `Quites.Application.Tests` (97) | unit, NSubstitute fakes | use cases, authorization rules, validators |
+| `Quites.Infrastructure.Tests` (37) | integration, **real PostgreSQL via Testcontainers** | mappings, repositories, cascades, unique e-mail, demo copies (create, delete, clean up); PBKDF2 and JWT unit tests |
+| `Quites.Auth.Api.Tests` (13) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | status codes, ProblemDetails, tokens, login rate limit |
+| `Quites.Api.Tests` (25) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, production startup |
 | `web` (68) | unit, Vitest | auth service, session storage, interceptor, guards, API clients, i18n, pages and dialogs |
 
 **TDD.** Every backend layer was written test-first. The git history shows each step as a `test:` commit (failing tests and stubs) followed by a `feat:` commit (implementation).
@@ -444,7 +444,7 @@ cd web && npm run test:ci         # frontend, single run
 | JWT signed with HS256, shared by both APIs | Simple to run locally. | In production: **RS256** (only the Auth API holds the private key) or an identity provider such as Keycloak or Entra ID. |
 | One database for both APIs | Simpler for the exercise. | In production the Auth API would own the users table. |
 | Token stored in `localStorage` in the browser, in the device's secure storage in the mobile app | Browser: simple, survives a refresh; tokens are short-lived (60 min) and Angular escapes template output. Mobile: encrypted by the Android Keystore / iOS Keychain, out of reach of other apps and backups. | In the browser, an httpOnly cookie avoids XSS token theft but needs CSRF protection. No refresh tokens yet. |
-| Racha.Api migrates on startup (Development, and the Render deploy via `Database:MigrateOnStartup`) | One command to a working app, and a push is enough to update the hosted database; only one API migrates, so there is no race. | A failed migration stops the deploy, and every migration must work with the previous code for the minute both versions run. With real users, migrations would run as a reviewed step (`dotnet ef migrations script --idempotent`). |
+| Quites.Api migrates on startup (Development, and the Render deploy via `Database:MigrateOnStartup`) | One command to a working app, and a push is enough to update the hosted database; only one API migrates, so there is no race. | A failed migration stops the deploy, and every migration must work with the previous code for the minute both versions run. With real users, migrations would run as a reviewed step (`dotnet ef migrations script --idempotent`). |
 | Secure-by-default authorization | A fallback policy requires a token on every endpoint unless it is marked `[AllowAnonymous]`. | |
 
 ---

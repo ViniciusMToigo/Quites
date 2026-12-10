@@ -20,8 +20,8 @@ describe('resolveAppConfig', () => {
 
   it('leaves real server addresses untouched on Android', () => {
     const deployed: AppConfig = {
-      authApiUrl: 'https://auth.racha.example/api',
-      apiUrl: 'https://api.racha.example/api',
+      authApiUrl: 'https://auth.quites.example/api',
+      apiUrl: 'https://api.quites.example/api',
     };
 
     expect(resolveAppConfig(deployed, 'android')).toEqual(deployed);

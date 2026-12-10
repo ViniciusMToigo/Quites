@@ -27,7 +27,7 @@ export const LANGUAGES = [
 export type Language = (typeof LANGUAGES)[number]['code'];
 
 const TRANSLATIONS: Record<Language, Translation> = { en, 'pt-BR': ptBR, es };
-const STORAGE_KEY = 'racha.language';
+const STORAGE_KEY = 'quites.language';
 
 /**
  * The user's saved choice if there is one, otherwise the first device language we support,

@@ -28,7 +28,7 @@ import { Group } from '../../core/models/api.models';
     <form class="add-form" [formGroup]="form" (ngSubmit)="add()">
       <mat-form-field subscriptSizing="dynamic">
         <mat-label>{{ 'members.addLabel' | transloco }}</mat-label>
-        <input matInput type="email" formControlName="email" placeholder="bob@racha.dev" />
+        <input matInput type="email" formControlName="email" placeholder="bob@quites.dev" />
         @if (email.touched && email.invalid) {
           <mat-error>{{ 'common.invalidEmail' | transloco }}</mat-error>
         }

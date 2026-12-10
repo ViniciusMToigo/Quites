@@ -1,6 +1,6 @@
-# Racha web
+# Quites web
 
-Angular 22 frontend for Racha. See the [root README](../README.md) for the full setup (database and APIs).
+Angular 22 frontend for Quites. See the [root README](../README.md) for the full setup (database and APIs).
 
 ```bash
 npm install

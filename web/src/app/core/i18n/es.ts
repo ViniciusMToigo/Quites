@@ -2,7 +2,7 @@ import { Translation } from './en';
 
 export const es: Translation = {
   app: {
-    home: 'Inicio de Racha',
+    home: 'Inicio de Quites',
     logout: 'Cerrar sesión',
     language: 'Idioma',
     demoBanner: 'Modo demostración: todo lo que hagas aquí se borra al cerrar sesión.',
@@ -94,11 +94,11 @@ export const es: Translation = {
   },
   members: {
     addLabel: 'Agregar un miembro por correo',
-    hint: 'La persona necesita una cuenta de Racha.',
+    hint: 'La persona necesita una cuenta de Quites.',
     add: 'Agregar',
     added: 'Miembro agregado.',
     creator: 'creador',
-    userNotFound: 'Ninguna cuenta de Racha usa este correo.',
+    userNotFound: 'Ninguna cuenta de Quites usa este correo.',
     alreadyMember: 'Esta persona ya está en el grupo.',
   },
   expenses: {

@@ -7,8 +7,8 @@ export const TEST_CONFIG: AppConfig = {
   apiUrl: 'http://api.test/api',
 };
 
-export const ALICE: User = { id: 'alice-id', name: 'Alice', email: 'alice@racha.dev' };
-export const BOB: User = { id: 'bob-id', name: 'Bob', email: 'bob@racha.dev' };
+export const ALICE: User = { id: 'alice-id', name: 'Alice', email: 'alice@quites.dev' };
+export const BOB: User = { id: 'bob-id', name: 'Bob', email: 'bob@quites.dev' };
 
 export function sessionFor(user: User, expiresInMinutes = 60): AuthResponse {
   return {

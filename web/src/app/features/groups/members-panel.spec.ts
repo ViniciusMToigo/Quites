@@ -60,17 +60,17 @@ describe('MembersPanel', () => {
   it('shows the API error when the user does not exist', async () => {
     const { fixture, element } = await render();
 
-    submitEmail(element, 'ghost@racha.dev');
+    submitEmail(element, 'ghost@quites.dev');
     httpTesting
       .expectOne(`${TEST_CONFIG.apiUrl}/groups/${TRIP.id}/members`)
       .flush(
-        { detail: "User 'ghost@racha.dev' was not found." },
+        { detail: "User 'ghost@quites.dev' was not found." },
         { status: 404, statusText: 'Not Found' },
       );
     await fixture.whenStable();
 
     expect(element.querySelector('.hint-error')?.textContent).toContain(
-      'No Racha account uses this email.',
+      'No Quites account uses this email.',
     );
   });
 });

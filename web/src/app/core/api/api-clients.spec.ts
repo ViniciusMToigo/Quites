@@ -50,8 +50,8 @@ describe('API clients', () => {
     groups.delete('g1').subscribe();
     expectCall('DELETE', `${api}/groups/g1`);
 
-    groups.addMember('g1', 'bob@racha.dev').subscribe();
-    expectCall('POST', `${api}/groups/g1/members`, { email: 'bob@racha.dev' });
+    groups.addMember('g1', 'bob@quites.dev').subscribe();
+    expectCall('POST', `${api}/groups/g1/members`, { email: 'bob@quites.dev' });
   });
 
   it('ExpensesApi', () => {

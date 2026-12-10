@@ -2,14 +2,14 @@
 
 This document covers the **Generative AI tools** part of the exercise:
 
-1. [How I used GenAI to build Racha](#1-how-i-used-genai-to-build-racha): workflow and prompting practices.
+1. [How I used GenAI to build Quites](#1-how-i-used-genai-to-build-quites): workflow and prompting practices.
 2. [The task-management API exercise](#2-the-task-management-api-exercise): the prompt, the generated code and how I reviewed it.
-3. [Real corrections made in Racha](#3-real-corrections-made-in-racha): where AI output was wrong, risky or incomplete, and who caught it.
+3. [Real corrections made in Quites](#3-real-corrections-made-in-quites): where AI output was wrong, risky or incomplete, and who caught it.
 4. [Takeaways](#4-takeaways).
 
 ---
 
-## 1. How I used GenAI to build Racha
+## 1. How I used GenAI to build Quites
 
 **Tool:** Claude (Anthropic), used as a pair programmer with access to the repository. I compiled, ran and tested everything locally in JetBrains Rider; the AI could read and write files but could not run the .NET build on my machine, so **every backend change was compiled and tested by me** before it was committed.
 
@@ -22,7 +22,7 @@ This document covers the **Generative AI tools** part of the exercise:
 | **Small steps**: scaffold → Domain → Application → Infrastructure → APIs → frontend → docs | Each step small enough to review line by line. |
 | **TDD with the AI**: tests and stubs first (`test:` commit, all red), implementation second (`feat:` commit, all green) | I reviewed the *tests* before any implementation existed, so the AI had to satisfy my expectations, not its own. |
 | Asked for the **reasoning behind each decision** | I need to defend every line in the code review; "the AI did it" is not an answer. |
-| **Manual end-to-end testing** after each step (Swagger, the UI) | Found a bug that every automated test had missed (see [§3](#3-real-corrections-made-in-racha)). |
+| **Manual end-to-end testing** after each step (Swagger, the UI) | Found a bug that every automated test had missed (see [§3](#3-real-corrections-made-in-quites)). |
 | CI on every push | Nothing depends on "it works on my machine". |
 
 ### Prompting practices
@@ -39,7 +39,7 @@ This document covers the **Generative AI tools** part of the exercise:
 
 > Generate a RESTful API for a simple task management system: CRUD on tasks; each task has `title`, `description`, `status` and `due_date`; tasks belong to a user (assume a basic User model exists).
 
-I used C# / ASP.NET Core 8, the same stack as Racha.
+I used C# / ASP.NET Core 8, the same stack as Quites.
 
 ### 2.1 First attempt: a one-line prompt
 
@@ -156,7 +156,7 @@ OUTPUT
 
 ### 2.3 Representative output (after review)
 
-> This sample illustrates the exercise. It is **not part of the Racha solution** and is not compiled by CI; the same patterns (DTOs, ownership enforced in queries, ProblemDetails, Testcontainers tests) are implemented and tested for real in Racha.
+> This sample illustrates the exercise. It is **not part of the Quites solution** and is not compiled by CI; the same patterns (DTOs, ownership enforced in queries, ProblemDetails, Testcontainers tests) are implemented and tested for real in Quites.
 
 **Model and contracts**
 
@@ -334,7 +334,7 @@ public static class ClaimsPrincipalExtensions
 }
 ```
 
-**Supporting configuration** (abridged): `TaskItem.Version` mapped with `.IsRowVersion()` to PostgreSQL's `xmin`; `JsonStringEnumConverter` registered so statuses are `"Todo"`, not `0`; a global `IExceptionHandler` maps `ValidationException` → 400 `ValidationProblemDetails` and anything unexpected → a generic 500 (the same pattern as `Racha.Web.Common/Errors/ApiExceptionHandler.cs`).
+**Supporting configuration** (abridged): `TaskItem.Version` mapped with `.IsRowVersion()` to PostgreSQL's `xmin`; `JsonStringEnumConverter` registered so statuses are `"Todo"`, not `0`; a global `IExceptionHandler` maps `ValidationException` → 400 `ValidationProblemDetails` and anything unexpected → a generic 500 (the same pattern as `Quites.Web.Common/Errors/ApiExceptionHandler.cs`).
 
 **Tests** (excerpt)
 
@@ -368,13 +368,13 @@ public async Task Create_WithDueDateInThePast_Returns400OnDueDate()
 
 ### 2.4 How I validate AI output
 
-The checklist I apply to generated code, here and throughout Racha:
+The checklist I apply to generated code, here and throughout Quites:
 
 1. **Read every line** against the requirements and the prompt's rules. A plausible-looking line is not a reviewed line.
 2. **Security review against the OWASP API Security Top 10**: ownership taken from the token and enforced *inside the query* (BOLA, #1), DTOs instead of entities (mass assignment), no internal details in errors, pagination capped (resource consumption).
 3. **Tests for the edge cases before trusting the implementation**: another user's task on every verb, invalid input per field, pagination bounds, unauthenticated calls.
 4. **Dependencies**: checked that every package version exists and targets .NET 8, and checked licences (see the FluentAssertions case below).
-5. **Run it like a user**: in Racha, every endpoint was exercised in Swagger with different users and every screen was clicked through by hand, which is how the most subtle bug was found (§3, row 14).
+5. **Run it like a user**: in Quites, every endpoint was exercised in Swagger with different users and every screen was clicked through by hand, which is how the most subtle bug was found (§3, row 14).
 
 ### 2.5 Edge cases, authentication and validation
 
@@ -392,7 +392,7 @@ The checklist I apply to generated code, here and throughout Racha:
 
 ---
 
-## 3. Real corrections made in Racha
+## 3. Real corrections made in Quites
 
 Each row happened while building this project. "Caught by" is honest: some issues the AI flagged in its own output, some only showed up when **I** compiled, ran or tested the code.
 

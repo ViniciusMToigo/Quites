@@ -39,6 +39,6 @@ describe('LanguageService', () => {
     expect(money.transform(1234.5, 'USD')).toBe('US$\u00a01.234,50');
     expect(money.transform(1234.5, 'JPY')).toBe('JP¥\u00a01.235');
     expect(document.documentElement.lang).toBe('pt-BR');
-    expect(localStorage.getItem('racha.language')).toBe('pt-BR');
+    expect(localStorage.getItem('quites.language')).toBe('pt-BR');
   });
 });

@@ -1,20 +1,20 @@
 services:
   db:
     image: postgres:16-alpine
-    container_name: racha-db
+    container_name: quites-db
     environment:
-      POSTGRES_DB: racha
-      POSTGRES_USER: racha
-      POSTGRES_PASSWORD: racha_dev_password   # local development only
+      POSTGRES_DB: quites
+      POSTGRES_USER: quites
+      POSTGRES_PASSWORD: quites_dev_password   # local development only
     ports:
       - "5432:5432"
     volumes:
-      - racha-data:/var/lib/postgresql/data
+      - quites-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U racha -d racha"]
+      test: ["CMD-SHELL", "pg_isready -U quites -d quites"]
       interval: 5s
       timeout: 3s
       retries: 10
 
 volumes:
-  racha-data:
+  quites-data:

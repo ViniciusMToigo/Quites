@@ -14,7 +14,7 @@ describe('authInterceptor', () => {
   function setUp(loggedIn: boolean): void {
     localStorage.clear();
     if (loggedIn) {
-      localStorage.setItem('racha.session', JSON.stringify(sessionFor(ALICE)));
+      localStorage.setItem('quites.session', JSON.stringify(sessionFor(ALICE)));
     }
     TestBed.configureTestingModule({
       providers: [

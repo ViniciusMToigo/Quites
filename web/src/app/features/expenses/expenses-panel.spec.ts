@@ -25,7 +25,7 @@ describe('ExpensesPanel', () => {
   };
 
   async function renderWith(expenses: Expense[], group = TRIP) {
-    localStorage.setItem('racha.session', JSON.stringify(sessionFor(ALICE)));
+    localStorage.setItem('quites.session', JSON.stringify(sessionFor(ALICE)));
     TestBed.configureTestingModule({
       imports: [ExpensesPanel],
       providers: [
@@ -88,7 +88,7 @@ describe('ExpensesPanel dialog results', () => {
   const expensesUrl = `${TEST_CONFIG.apiUrl}/groups/${TRIP.id}/expenses`;
 
   async function renderWithDialogResult(result: unknown) {
-    localStorage.setItem('racha.session', JSON.stringify(sessionFor(ALICE)));
+    localStorage.setItem('quites.session', JSON.stringify(sessionFor(ALICE)));
     TestBed.configureTestingModule({
       imports: [ExpensesPanel],
       providers: [

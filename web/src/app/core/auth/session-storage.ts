@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { SecureStoragePlugin } from 'capacitor-secure-storage-plugin';
 import { AuthResponse } from '../models/api.models';
 
-const STORAGE_KEY = 'racha.session';
+const STORAGE_KEY = 'quites.session';
 
 /** Encrypted key-value storage of the device. Missing keys read as null. */
 export interface SecureStore {

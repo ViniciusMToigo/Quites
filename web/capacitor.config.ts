@@ -9,8 +9,8 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * http://10.0.2.2:5080. A store release build would remove both settings.
  */
 const config: CapacitorConfig = {
-  appId: 'dev.racha.app',
-  appName: 'Racha',
+  appId: 'dev.quites.app',
+  appName: 'Quites',
   webDir: 'dist/web/browser',
   server: {
     androidScheme: 'http',

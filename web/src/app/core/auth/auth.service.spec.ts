@@ -43,7 +43,7 @@ describe('AuthService', () => {
   });
 
   it('restores a stored session on startup', () => {
-    localStorage.setItem('racha.session', JSON.stringify(sessionFor(ALICE)));
+    localStorage.setItem('quites.session', JSON.stringify(sessionFor(ALICE)));
 
     const auth = createService();
 
@@ -51,23 +51,23 @@ describe('AuthService', () => {
   });
 
   it('ignores and clears an expired stored session', () => {
-    localStorage.setItem('racha.session', JSON.stringify(sessionFor(ALICE, -5)));
+    localStorage.setItem('quites.session', JSON.stringify(sessionFor(ALICE, -5)));
 
     const auth = createService();
 
     expect(auth.isAuthenticated()).toBe(false);
-    expect(localStorage.getItem('racha.session')).toBeNull();
+    expect(localStorage.getItem('quites.session')).toBeNull();
   });
 
   it('logout clears the user and the stored session', () => {
-    localStorage.setItem('racha.session', JSON.stringify(sessionFor(ALICE)));
+    localStorage.setItem('quites.session', JSON.stringify(sessionFor(ALICE)));
     const auth = createService();
 
     auth.logout();
 
     expect(auth.currentUser()).toBeNull();
     expect(auth.accessToken()).toBeNull();
-    expect(localStorage.getItem('racha.session')).toBeNull();
+    expect(localStorage.getItem('quites.session')).toBeNull();
   });
 
   it('does not start a session when login fails', () => {
@@ -101,7 +101,7 @@ describe('AuthService', () => {
 
   it('does not touch the demo endpoint when a real user logs out', () => {
     const auth = createService();
-    localStorage.setItem('racha.session', JSON.stringify(sessionFor(ALICE)));
+    localStorage.setItem('quites.session', JSON.stringify(sessionFor(ALICE)));
 
     auth.logout();
 

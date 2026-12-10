@@ -7,25 +7,25 @@ export const routes: Routes = [
   {
     path: 'login',
     canActivate: [guestGuard],
-    title: 'Log in · Racha',
+    title: 'Log in · Quites',
     loadComponent: () => import('./features/auth/login-page').then((m) => m.LoginPage),
   },
   {
     path: 'register',
     canActivate: [guestGuard],
-    title: 'Create account · Racha',
+    title: 'Create account · Quites',
     loadComponent: () => import('./features/auth/register-page').then((m) => m.RegisterPage),
   },
   {
     path: 'groups',
     canActivate: [authGuard],
-    title: 'My groups · Racha',
+    title: 'My groups · Quites',
     loadComponent: () => import('./features/groups/groups-page').then((m) => m.GroupsPage),
   },
   {
     path: 'groups/:groupId',
     canActivate: [authGuard],
-    title: 'Group · Racha',
+    title: 'Group · Quites',
     loadComponent: () =>
       import('./features/groups/group-detail-page').then((m) => m.GroupDetailPage),
   },

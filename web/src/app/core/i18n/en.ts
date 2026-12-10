@@ -5,7 +5,7 @@
  */
 export const en = {
   app: {
-    home: 'Racha home',
+    home: 'Quites home',
     logout: 'Log out',
     language: 'Language',
     demoBanner: 'Demo mode: everything you do here is deleted when you log out.',
@@ -97,11 +97,11 @@ export const en = {
   },
   members: {
     addLabel: 'Add a member by email',
-    hint: 'The person needs a Racha account first.',
+    hint: 'The person needs a Quites account first.',
     add: 'Add',
     added: 'Member added.',
     creator: 'creator',
-    userNotFound: 'No Racha account uses this email.',
+    userNotFound: 'No Quites account uses this email.',
     alreadyMember: 'This person is already in the group.',
   },
   expenses: {
