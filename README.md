@@ -163,6 +163,10 @@ Stop it with **Ctrl+C**. The installed app keeps pointing at the dev server, so 
 
 These are **development settings**. A store release would call the deployed API over HTTPS, so the cleartext settings come out and the local network permission isn't needed.
 
+### Session on the device
+
+In the mobile app, the login session is kept in the device's secure storage (Android Keystore, iOS Keychain) through `capacitor-secure-storage-plugin`, not in the Web View's `localStorage`. It is read once at startup, before the first navigation, and a session left in `localStorage` by an earlier version is moved there. The browser keeps using `localStorage`. See `web/src/app/core/auth/session-storage.ts`.
+
 ### Icon and opening animation
 
 | Piece | How it works | Where |
@@ -386,7 +390,7 @@ cd web && npm run test:ci         # frontend, single run
 | PBKDF2-SHA256, 600,000 iterations, versioned hash format | Follows the current OWASP recommendation; the version and iteration count are stored, so the cost can be raised later. | Argon2id would be stronger but needs a third-party library. |
 | JWT signed with HS256, shared by both APIs | Simple to run locally. | In production: **RS256** (only the Auth API holds the private key) or an identity provider such as Keycloak or Entra ID. |
 | One database for both APIs | Simpler for the exercise. | In production the Auth API would own the users table. |
-| Token stored in `localStorage` | Simple, survives a refresh; tokens are short-lived (60 min) and Angular escapes template output. | An httpOnly cookie avoids XSS token theft but needs CSRF protection. No refresh tokens yet. |
+| Token stored in `localStorage` in the browser, in the device's secure storage in the mobile app | Browser: simple, survives a refresh; tokens are short-lived (60 min) and Angular escapes template output. Mobile: encrypted by the Android Keystore / iOS Keychain, out of reach of other apps and backups. | In the browser, an httpOnly cookie avoids XSS token theft but needs CSRF protection. No refresh tokens yet. |
 | Racha.Api migrates and seeds on startup (Development only) | One command to a working demo; only one API migrates, so there is no race. | In production migrations run as a reviewed deployment step (`dotnet ef migrations script --idempotent`). |
 | Secure-by-default authorization | A fallback policy requires a token on every endpoint unless it is marked `[AllowAnonymous]`. | |
 
@@ -394,7 +398,7 @@ cd web && npm run test:ci         # frontend, single run
 
 ## What I would improve next
 
-- Mobile: deploy the APIs over HTTPS, secure token storage on the device, and the iOS build.
+- Mobile: deploy the APIs over HTTPS, and the iOS build.
 - Custom splits (by amount or percentage) and recording settlements ("Bob paid Alice R$ 30").
 - Refresh tokens, RS256 keys and rate limiting on login.
 - Pagination on the expense list.

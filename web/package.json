@@ -30,6 +30,7 @@
     "@capacitor/ios": "^9.1.1",
     "@capacitor/splash-screen": "^9.0.2",
     "@jsverse/transloco": "^8.4.0",
+    "capacitor-secure-storage-plugin": "^0.15.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
