@@ -1,9 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ALICE, TEST_CONFIG, sessionFor } from '../../../testing/test-config';
 import { APP_CONFIG } from '../config/app-config';
-import { AuthService } from './auth.service';
+import { AuthService, isEmailNotConfirmed } from './auth.service';
 import { SessionStorage } from './session-storage';
 
 describe('AuthService', () => {
@@ -106,5 +106,36 @@ describe('AuthService', () => {
     auth.logout();
 
     httpTesting.expectNone(`${TEST_CONFIG.authApiUrl}/auth/demo`);
+  });
+  it('signs up without logging in: the e-mail is confirmed first', () => {
+    const auth = createService();
+    document.documentElement.lang = 'pt-BR';
+
+    auth.register({ name: 'Alice', email: ALICE.email, password: 'Passw0rd!' }).subscribe();
+    const request = httpTesting.expectOne(`${TEST_CONFIG.authApiUrl}/auth/register`);
+    expect(request.request.headers.get('Accept-Language')).toBe('pt-BR');
+    request.flush({ email: ALICE.email });
+
+    expect(auth.isAuthenticated()).toBe(false);
+  });
+
+  it('logs in once the e-mail is confirmed', () => {
+    const auth = createService();
+
+    auth.verifyEmail(ALICE.email, '123456').subscribe();
+    httpTesting.expectOne(`${TEST_CONFIG.authApiUrl}/auth/verify-email`).flush(sessionFor(ALICE));
+
+    expect(auth.currentUser()?.id).toBe(ALICE.id);
+  });
+
+  it('tells an unconfirmed e-mail apart from other 403s', () => {
+    const notConfirmed = new HttpErrorResponse({
+      status: 403,
+      error: { title: 'Email not confirmed' },
+    });
+    const forbidden = new HttpErrorResponse({ status: 403, error: { title: 'Forbidden' } });
+
+    expect(isEmailNotConfirmed(notConfirmed)).toBe(true);
+    expect(isEmailNotConfirmed(forbidden)).toBe(false);
   });
 });

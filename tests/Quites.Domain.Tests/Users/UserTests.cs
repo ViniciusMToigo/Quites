@@ -87,4 +87,20 @@ public class UserTests
 
         user.PasswordHash.Should().Be("new");
     }
+
+    [Fact]
+    public void Create_StartsWithAnUnconfirmedEmail_UntilConfirmed()
+    {
+        var user = User.Create("Alice", "alice@example.com", "hash");
+
+        user.EmailConfirmed.Should().BeFalse();
+        user.ConfirmEmail();
+        user.EmailConfirmed.Should().BeTrue();
+    }
+
+    [Fact]
+    public void CreateDemo_IsAlreadyConfirmed()
+    {
+        User.CreateDemo("Alice", "alice@demo.quites.dev", "hash", Guid.NewGuid()).EmailConfirmed.Should().BeTrue();
+    }
 }

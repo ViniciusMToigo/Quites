@@ -19,6 +19,12 @@ public sealed class User : Entity
     public string PasswordHash { get; private set; } = string.Empty;
 
     /// <summary>
+    /// Whether the person proved they own the e-mail (typed the code sent to it). Accounts can only log
+    /// in once it is confirmed.
+    /// </summary>
+    public bool EmailConfirmed { get; private set; }
+
+    /// <summary>
     /// Set for the people of a demo copy (see "Try the demo"): each visitor gets their own users,
     /// groups and expenses, all deleted together. Null for real accounts.
     /// </summary>
@@ -39,12 +45,18 @@ public sealed class User : Entity
     {
         var user = Create(name, email, passwordHash);
         user.DemoSandboxId = Guard.RequiredId(sandboxId, "demo sandbox");
+        user.EmailConfirmed = true;
         return user;
     }
 
-    /// <summary>Replaces the password hash, e.g. to lock an account whose password became public.</summary>
+    /// <summary>Replaces the password hash, e.g. after "forgot my password".</summary>
     public void ChangePasswordHash(string passwordHash) =>
         PasswordHash = Guard.RequiredText(passwordHash, int.MaxValue, "password hash");
+
+    public void Rename(string name) =>
+        Name = Guard.RequiredText(name, MaxNameLength, "name");
+
+    public void ConfirmEmail() => EmailConfirmed = true;
 
     /// <summary>
     /// Trims and lower-cases the e-mail and runs a structural check (one "@", no spaces, text on both sides).

@@ -22,6 +22,7 @@ mat-card-content {
 
 mat-card-actions {
   display: flex;
+  margin-top: 8px;
   flex-wrap: wrap;
   gap: 8px;
   padding: 0 16px 16px;
@@ -47,4 +48,27 @@ mat-card-actions {
     font: var(--mat-sys-body-small);
     text-align: center;
   }
+}
+
+.forgot-link,
+.footer-link a {
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-label-large);
+}
+
+.forgot-link {
+  align-self: flex-end;
+  margin: -4px 0 8px;
+}
+
+.footer-link {
+  margin: 0;
+  padding: 0 16px 16px;
+  text-align: center;
+}
+
+// The 6-digit code, spaced out so it is easy to read and type.
+.code {
+  font-size: 1.5rem;
+  letter-spacing: 0.4em;
 }

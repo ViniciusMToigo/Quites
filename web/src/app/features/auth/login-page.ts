@@ -7,7 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService, isEmailNotConfirmed } from '../../core/auth/auth.service';
 import { errorKey } from '../../core/http/problem-details';
 import { TranslocoPipe } from '@jsverse/transloco';
 
@@ -69,6 +69,13 @@ export class LoginPage {
     this.auth.login(this.form.getRawValue()).subscribe({
       next: () => void this.router.navigateByUrl(safeReturnUrl(this.returnUrl())),
       error: (error: unknown) => {
+        if (isEmailNotConfirmed(error)) {
+          // The API just sent a new code: go type it.
+          void this.router.navigate(['/verify-email'], {
+            queryParams: { email: this.form.controls.email.value.trim() },
+          });
+          return;
+        }
         this.error.set(errorKey(error, { 401: 'auth.login.invalidCredentials' }));
         this.submitting.set(false);
       },

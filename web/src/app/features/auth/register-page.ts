@@ -11,7 +11,7 @@ import { errorKey, fieldErrors } from '../../core/http/problem-details';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 /** Mirrors the API's password rule so users get feedback before submitting. The API stays the authority. */
-const STRONG_PASSWORD = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,128}$/;
+export const STRONG_PASSWORD = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,128}$/;
 
 @Component({
   selector: 'app-register-page',
@@ -52,7 +52,7 @@ export class RegisterPage {
     this.error.set(null);
 
     this.auth.register(this.form.getRawValue()).subscribe({
-      next: () => void this.router.navigate(['/groups']),
+      next: ({ email }) => void this.router.navigate(['/verify-email'], { queryParams: { email } }),
       error: (error: unknown) => {
         // Mark the fields the API rejected when we can, otherwise show one message.
         const fields = fieldErrors(error);
@@ -60,7 +60,9 @@ export class RegisterPage {
           this.form.get(field)?.setErrors({ server: true });
         }
         this.error.set(
-          fields.length > 0 ? null : errorKey(error, { 409: 'auth.register.emailTaken' }),
+          fields.length > 0
+            ? null
+            : errorKey(error, { 409: 'auth.register.emailTaken', 503: 'auth.code.notSent' }),
         );
         this.submitting.set(false);
       },

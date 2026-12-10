@@ -33,6 +33,14 @@ services:
       # Trust Render's proxy headers, so the login rate limit sees each client's real IP.
       - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
         value: "true"
+      # E-mails (sign-up codes, password reset) go through Brevo's HTTP API: free services can't use SMTP.
+      - key: Email__BrevoApiKey
+        sync: false
+      # A sender confirmed in Brevo.
+      - key: Email__FromAddress
+        sync: false
+      - key: Email__FromName
+        value: Quites
 
   # Groups, expenses and balances. Applies the database migrations on startup.
   - type: web

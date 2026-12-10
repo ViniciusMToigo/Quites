@@ -19,6 +19,11 @@ export interface LoginRequest {
   password: string;
 }
 
+/** Sign-up done: a code was e-mailed to confirm the address. */
+export interface RegistrationResponse {
+  email: string;
+}
+
 export interface AuthResponse {
   user: User;
   accessToken: string;

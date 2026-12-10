@@ -1,0 +1,54 @@
+<mat-card class="auth-card" appearance="outlined">
+  @if (submitting()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  <mat-card-header>
+    <mat-card-title>{{ 'auth.verify.title' | transloco }}</mat-card-title>
+    <mat-card-subtitle>{{
+      'auth.verify.subtitle' | transloco: { email: email() }
+    }}</mat-card-subtitle>
+  </mat-card-header>
+
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <mat-card-content>
+      <mat-form-field>
+        <mat-label>{{ 'auth.code.label' | transloco }}</mat-label>
+        <input
+          matInput
+          class="code"
+          formControlName="code"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          maxlength="6"
+          cdkFocusInitial
+        />
+        <mat-hint>{{ 'auth.code.hint' | transloco }}</mat-hint>
+        @if (form.controls.code.invalid) {
+          <mat-error>{{ 'auth.code.format' | transloco }}</mat-error>
+        }
+      </mat-form-field>
+
+      @if (error(); as key) {
+        <p class="form-error" role="alert">{{ key | transloco }}</p>
+      }
+    </mat-card-content>
+
+    <mat-card-actions>
+      <button mat-flat-button type="submit" [disabled]="submitting()">
+        {{ 'auth.verify.submit' | transloco }}
+      </button>
+      <button mat-button type="button" [disabled]="cooldown.secondsLeft() > 0" (click)="resend()">
+        @if (cooldown.secondsLeft() > 0) {
+          {{ 'auth.code.resendIn' | transloco: { seconds: cooldown.secondsLeft() } }}
+        } @else {
+          {{ 'auth.code.resend' | transloco }}
+        }
+      </button>
+    </mat-card-actions>
+  </form>
+
+  <p class="footer-link">
+    <a routerLink="/register">{{ 'auth.verify.wrongEmail' | transloco }}</a>
+  </p>
+</mat-card>

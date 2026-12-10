@@ -14,29 +14,46 @@ public sealed class AuthService(
     IPasswordHasher passwordHasher,
     ITokenService tokenService,
     IDemoSandbox demoSandbox,
+    EmailCodes emailCodes,
     IValidator<RegisterRequest> registerValidator,
-    IValidator<LoginRequest> loginValidator) : IAuthService
+    IValidator<LoginRequest> loginValidator,
+    IValidator<VerifyEmailRequest> verifyValidator,
+    IValidator<EmailRequest> emailValidator,
+    IValidator<ResetPasswordRequest> resetValidator) : IAuthService
 {
-    public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken)
+    public async Task<RegistrationResponse> RegisterAsync(
+        RegisterRequest request, string? language, CancellationToken cancellationToken)
     {
         await registerValidator.ValidateAndThrowAsync(request, cancellationToken);
 
         var email = User.NormalizeEmail(request.Email);
+        var user = await users.GetByEmailAsync(email, cancellationToken);
 
-        // Fast, friendly check. The unique index on Users.Email is the real guarantee against races.
-        if (await users.EmailExistsAsync(email, cancellationToken))
+        if (user is null)
+        {
+            user = User.Create(request.Name, email, passwordHasher.Hash(request.Password));
+            users.Add(user);
+        }
+        else if (!user.EmailConfirmed && !user.IsDemo)
+        {
+            // Signing up again before confirming (a typo in the name, a lost code): nobody could log in
+            // to this account yet, so it simply starts over with the new details.
+            user.Rename(request.Name);
+            user.ChangePasswordHash(passwordHasher.Hash(request.Password));
+        }
+        else
         {
             throw new ConflictException("An account with this email already exists.");
         }
 
-        var user = User.Create(request.Name, email, passwordHasher.Hash(request.Password));
-        users.Add(user);
+        // The unique index on Users.Email is the real guarantee against two sign-ups racing.
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await emailCodes.SendAsync(user, OneTimeCodePurpose.EmailVerification, language, cancellationToken);
 
-        return CreateResponse(user);
+        return new RegistrationResponse(user.Email);
     }
 
-    public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
+    public async Task<AuthResponse> LoginAsync(LoginRequest request, string? language, CancellationToken cancellationToken)
     {
         await loginValidator.ValidateAndThrowAsync(request, cancellationToken);
 
@@ -46,6 +63,70 @@ public sealed class AuthService(
         {
             throw new InvalidCredentialsException();
         }
+
+        if (!user.EmailConfirmed)
+        {
+            await emailCodes.SendAsync(user, OneTimeCodePurpose.EmailVerification, language, cancellationToken);
+            throw new EmailNotConfirmedException();
+        }
+
+        return CreateResponse(user);
+    }
+
+    public async Task<AuthResponse> VerifyEmailAsync(VerifyEmailRequest request, CancellationToken cancellationToken)
+    {
+        await verifyValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var user = await FindAsync(request.Email, cancellationToken) ?? throw new InvalidCodeException();
+        await emailCodes.UseAsync(user, OneTimeCodePurpose.EmailVerification, request.Code, cancellationToken);
+
+        user.ConfirmEmail();
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return CreateResponse(user);
+    }
+
+    public async Task ResendVerificationAsync(EmailRequest request, string? language, CancellationToken cancellationToken)
+    {
+        await emailValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        // Unknown or already confirmed: nothing to send, and the answer is the same either way.
+        var user = await FindAsync(request.Email, cancellationToken);
+        if (user is { EmailConfirmed: false })
+        {
+            await emailCodes.SendAsync(user, OneTimeCodePurpose.EmailVerification, language, cancellationToken);
+        }
+    }
+
+    public async Task ForgotPasswordAsync(EmailRequest request, string? language, CancellationToken cancellationToken)
+    {
+        await emailValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        // Same answer for an unknown e-mail, so nobody can find out who has an account. Demo people have
+        // made-up addresses and no password to recover.
+        var user = await FindAsync(request.Email, cancellationToken);
+        if (user is { IsDemo: false })
+        {
+            await emailCodes.SendAsync(user, OneTimeCodePurpose.PasswordReset, language, cancellationToken);
+        }
+    }
+
+    public async Task<AuthResponse> ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        await resetValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var user = await FindAsync(request.Email, cancellationToken);
+        if (user is null || user.IsDemo)
+        {
+            throw new InvalidCodeException();
+        }
+
+        await emailCodes.UseAsync(user, OneTimeCodePurpose.PasswordReset, request.Code, cancellationToken);
+
+        user.ChangePasswordHash(passwordHasher.Hash(request.NewPassword));
+        // The code arrived in their inbox, so the e-mail is theirs too.
+        user.ConfirmEmail();
+        await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return CreateResponse(user);
     }
@@ -73,6 +154,19 @@ public sealed class AuthService(
             ?? throw new NotFoundException("User", userId);
 
         return UserDto.From(user);
+    }
+
+    /// <summary>Looks the user up by e-mail; a malformed address simply finds nobody.</summary>
+    private async Task<User?> FindAsync(string email, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await users.GetByEmailAsync(User.NormalizeEmail(email), cancellationToken);
+        }
+        catch (Domain.Common.DomainException)
+        {
+            return null;
+        }
     }
 
     private AuthResponse CreateResponse(User user)

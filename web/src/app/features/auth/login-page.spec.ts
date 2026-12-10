@@ -92,4 +92,34 @@ describe('LoginPage', () => {
     expect(safeReturnUrl('https://evil.example')).toBe('/groups');
     expect(safeReturnUrl('//evil.example')).toBe('/groups');
   });
+  it('goes to the code screen when the email is not confirmed yet', async () => {
+    const { fixture, element } = await render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    type(element, 'input[type=email]', ' alice@quites.dev ');
+    type(element, 'input[type=password]', 'Passw0rd!');
+    element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+    httpTesting
+      .expectOne(`${TEST_CONFIG.authApiUrl}/auth/login`)
+      .flush(
+        { title: 'Email not confirmed', status: 403 },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await fixture.whenStable();
+
+    expect(navigate).toHaveBeenCalledWith(['/verify-email'], {
+      queryParams: { email: 'alice@quites.dev' },
+    });
+  });
+
+  it('links to "forgot my password" with the typed email', async () => {
+    const { fixture, element } = await render();
+
+    type(element, 'input[type=email]', 'alice@quites.dev');
+    await fixture.whenStable();
+
+    expect(element.querySelector<HTMLAnchorElement>('.forgot-link')!.getAttribute('href')).toBe(
+      '/forgot-password?email=alice@quites.dev',
+    );
+  });
 });

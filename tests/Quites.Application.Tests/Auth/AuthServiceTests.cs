@@ -1,7 +1,9 @@
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using FluentValidation;
 using NSubstitute;
 using Quites.Application.Abstractions.Demo;
+using Quites.Application.Abstractions.Email;
 using Quites.Application.Abstractions.Persistence;
 using Quites.Application.Abstractions.Security;
 using Quites.Application.Auth;
@@ -20,6 +22,9 @@ public class AuthServiceTests
     private readonly IPasswordHasher _hasher = Substitute.For<IPasswordHasher>();
     private readonly ITokenService _tokens = Substitute.For<ITokenService>();
     private readonly IDemoSandbox _demo = Substitute.For<IDemoSandbox>();
+    private readonly InMemoryCodes _codes = new();
+    private readonly CapturingEmailSender _emails = new();
+    private readonly ManualClock _clock = new();
     private readonly AuthService _sut;
 
     public AuthServiceTests()
@@ -31,52 +36,245 @@ public class AuthServiceTests
         _tokens.CreateToken(Arg.Any<User>()).Returns(Token);
 
         _sut = new AuthService(
-            _users, _unitOfWork, _hasher, _tokens, _demo, new RegisterRequestValidator(), new LoginRequestValidator());
+            _users, _unitOfWork, _hasher, _tokens, _demo,
+            new EmailCodes(_codes, _unitOfWork, _emails, _clock),
+            new RegisterRequestValidator(), new LoginRequestValidator(), new VerifyEmailRequestValidator(),
+            new EmailRequestValidator(), new ResetPasswordRequestValidator());
+    }
+
+    private User StoredAlice(bool confirmed)
+    {
+        var alice = User.Create("Alice", "alice@example.com", "hashed:Passw0rd!");
+        if (confirmed)
+        {
+            alice.ConfirmEmail();
+        }
+
+        _users.GetByEmailAsync("alice@example.com", Arg.Any<CancellationToken>()).Returns(alice);
+        return alice;
+    }
+
+    private User ConfirmedAlice() => StoredAlice(confirmed: true);
+
+    /// <summary>The 6-digit code of the last e-mail sent.</summary>
+    private string LastCode() => Regex.Match(_emails.Sent[^1].TextBody, @"\b\d{6}\b").Value;
+
+    [Fact]
+    public async Task RegisterAsync_WithNewEmail_SavesAnUnconfirmedUserAndEmailsACode()
+    {
+        var response = await _sut.RegisterAsync(new RegisterRequest("Alice", " Alice@Example.com ", "Passw0rd!"), "pt-BR", Ct);
+
+        response.Email.Should().Be("alice@example.com");
+        _users.Received(1).Add(Arg.Is<User>(u =>
+            u.Email == "alice@example.com" && u.PasswordHash == "hashed:Passw0rd!" && !u.EmailConfirmed));
+        var email = _emails.Sent.Should().ContainSingle().Subject;
+        email.ToEmail.Should().Be("alice@example.com");
+        email.Subject.Should().StartWith("Seu código do Quites");
+        LastCode().Should().MatchRegex(@"^\d{6}$");
+        _codes.All.Should().ContainSingle().Which.CodeHash.Should().NotContain(LastCode());
     }
 
     [Fact]
-    public async Task RegisterAsync_WithNewEmail_SavesUserWithHashedPasswordAndReturnsToken()
+    public async Task RegisterAsync_WithAConfirmedEmail_ThrowsConflictAndSendsNothing()
     {
-        _users.EmailExistsAsync("alice@example.com", Ct).Returns(false);
+        ConfirmedAlice();
 
-        var response = await _sut.RegisterAsync(new RegisterRequest("Alice", " Alice@Example.com ", "Passw0rd!"), Ct);
-
-        response.AccessToken.Should().Be(Token.Token);
-        response.ExpiresAt.Should().Be(Token.ExpiresAt);
-        response.User.Name.Should().Be("Alice");
-        response.User.Email.Should().Be("alice@example.com");
-        _users.Received(1).Add(Arg.Is<User>(u => u.Email == "alice@example.com" && u.PasswordHash == "hashed:Passw0rd!"));
-        await _unitOfWork.Received(1).SaveChangesAsync(Ct);
-    }
-
-    [Fact]
-    public async Task RegisterAsync_WithExistingEmail_ThrowsConflictAndSavesNothing()
-    {
-        _users.EmailExistsAsync("alice@example.com", Ct).Returns(true);
-
-        var act = () => _sut.RegisterAsync(new RegisterRequest("Alice", "alice@example.com", "Passw0rd!"), Ct);
+        var act = () => _sut.RegisterAsync(new RegisterRequest("Alice", "alice@example.com", "Passw0rd!"), null, Ct);
 
         await act.Should().ThrowAsync<ConflictException>();
         _users.DidNotReceive().Add(Arg.Any<User>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        _emails.Sent.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RegisterAsync_AgainBeforeConfirming_StartsOverWithTheNewDetails()
+    {
+        var alice = StoredAlice(confirmed: false);
+
+        await _sut.RegisterAsync(new RegisterRequest("Alice Smith", "alice@example.com", "N3wPassword"), null, Ct);
+
+        alice.Name.Should().Be("Alice Smith");
+        alice.PasswordHash.Should().Be("hashed:N3wPassword");
+        _users.DidNotReceive().Add(Arg.Any<User>());
+        _emails.Sent.Should().ContainSingle();
     }
 
     [Fact]
     public async Task RegisterAsync_WithInvalidRequest_ThrowsValidationBeforeTouchingTheDatabase()
     {
-        var act = () => _sut.RegisterAsync(new RegisterRequest("Alice", "alice@example.com", "weak"), Ct);
+        var act = () => _sut.RegisterAsync(new RegisterRequest("Alice", "alice@example.com", "weak"), null, Ct);
 
         await act.Should().ThrowAsync<ValidationException>();
-        await _users.DidNotReceive().EmailExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _users.DidNotReceive().GetByEmailAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task VerifyEmailAsync_WithTheRightCode_ConfirmsAndLogsIn()
+    {
+        var alice = StoredAlice(confirmed: false);
+        await _sut.ResendVerificationAsync(new EmailRequest("alice@example.com"), null, Ct);
+
+        var response = await _sut.VerifyEmailAsync(new VerifyEmailRequest("alice@example.com", LastCode()), Ct);
+
+        alice.EmailConfirmed.Should().BeTrue();
+        response.AccessToken.Should().Be(Token.Token);
+        _codes.All.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task VerifyEmailAsync_WithAWrongCode_CountsTheAttemptAndThrows()
+    {
+        var alice = StoredAlice(confirmed: false);
+        await _sut.ResendVerificationAsync(new EmailRequest("alice@example.com"), null, Ct);
+        var wrong = LastCode() == "000000" ? "111111" : "000000";
+
+        var act = () => _sut.VerifyEmailAsync(new VerifyEmailRequest("alice@example.com", wrong), Ct);
+
+        await act.Should().ThrowAsync<InvalidCodeException>();
+        _codes.All.Single().FailedAttempts.Should().Be(1);
+        alice.EmailConfirmed.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task VerifyEmailAsync_AfterTooManyWrongCodes_EvenTheRightOneFails()
+    {
+        StoredAlice(confirmed: false);
+        await _sut.ResendVerificationAsync(new EmailRequest("alice@example.com"), null, Ct);
+        var right = LastCode();
+        var wrong = right == "000000" ? "111111" : "000000";
+        for (var i = 0; i < OneTimeCode.MaxAttempts; i++)
+        {
+            await FluentActions.Awaiting(() => _sut.VerifyEmailAsync(new VerifyEmailRequest("alice@example.com", wrong), Ct))
+                .Should().ThrowAsync<InvalidCodeException>();
+        }
+
+        var act = () => _sut.VerifyEmailAsync(new VerifyEmailRequest("alice@example.com", right), Ct);
+
+        await act.Should().ThrowAsync<InvalidCodeException>();
+    }
+
+    [Fact]
+    public async Task VerifyEmailAsync_WithAnExpiredCode_Throws()
+    {
+        StoredAlice(confirmed: false);
+        await _sut.ResendVerificationAsync(new EmailRequest("alice@example.com"), null, Ct);
+        _clock.Advance(EmailCodes.Lifetime);
+
+        var act = () => _sut.VerifyEmailAsync(new VerifyEmailRequest("alice@example.com", LastCode()), Ct);
+
+        await act.Should().ThrowAsync<InvalidCodeException>();
+    }
+
+    [Fact]
+    public async Task VerifyEmailAsync_ForAnUnknownEmail_ThrowsTheSameError()
+    {
+        var act = () => _sut.VerifyEmailAsync(new VerifyEmailRequest("nobody@example.com", "123456"), Ct);
+
+        await act.Should().ThrowAsync<InvalidCodeException>();
+    }
+
+    [Fact]
+    public async Task ResendVerificationAsync_WaitsForTheCooldownBetweenEmails()
+    {
+        StoredAlice(confirmed: false);
+
+        await _sut.ResendVerificationAsync(new EmailRequest("alice@example.com"), null, Ct);
+        await _sut.ResendVerificationAsync(new EmailRequest("alice@example.com"), null, Ct);
+        _emails.Sent.Should().HaveCount(1);
+
+        _clock.Advance(EmailCodes.ResendCooldown);
+        await _sut.ResendVerificationAsync(new EmailRequest("alice@example.com"), null, Ct);
+        _emails.Sent.Should().HaveCount(2);
+        _codes.All.Should().ContainSingle("a new code replaces the old one");
+    }
+
+    [Fact]
+    public async Task ResendVerificationAsync_ForUnknownOrConfirmedEmails_SendsNothingAndDoesNotFail()
+    {
+        ConfirmedAlice();
+
+        await _sut.ResendVerificationAsync(new EmailRequest("alice@example.com"), null, Ct);
+        await _sut.ResendVerificationAsync(new EmailRequest("nobody@example.com"), null, Ct);
+
+        _emails.Sent.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ForgotAndResetPassword_ChangesThePasswordAndLogsIn()
+    {
+        var alice = ConfirmedAlice();
+
+        await _sut.ForgotPasswordAsync(new EmailRequest("alice@example.com"), "es", Ct);
+        _emails.Sent.Single().Subject.Should().StartWith("Restablece tu contraseña");
+        var response = await _sut.ResetPasswordAsync(new ResetPasswordRequest("alice@example.com", LastCode(), "N3wPassword"), Ct);
+
+        alice.PasswordHash.Should().Be("hashed:N3wPassword");
+        response.User.Id.Should().Be(alice.Id);
+        _codes.All.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ResetPasswordAsync_ConfirmsAnUnconfirmedEmailToo()
+    {
+        var alice = StoredAlice(confirmed: false);
+        await _sut.ForgotPasswordAsync(new EmailRequest("alice@example.com"), null, Ct);
+
+        await _sut.ResetPasswordAsync(new ResetPasswordRequest("alice@example.com", LastCode(), "N3wPassword"), Ct);
+
+        alice.EmailConfirmed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ResetPasswordAsync_WithAVerificationCode_Fails()
+    {
+        StoredAlice(confirmed: false);
+        await _sut.ResendVerificationAsync(new EmailRequest("alice@example.com"), null, Ct);
+
+        var act = () => _sut.ResetPasswordAsync(new ResetPasswordRequest("alice@example.com", LastCode(), "N3wPassword"), Ct);
+
+        await act.Should().ThrowAsync<InvalidCodeException>();
+    }
+
+    [Fact]
+    public async Task ForgotPasswordAsync_ForAnUnknownEmail_SendsNothingAndDoesNotFail()
+    {
+        await _sut.ForgotPasswordAsync(new EmailRequest("nobody@example.com"), null, Ct);
+
+        _emails.Sent.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SendingFails_TheCodeIsDroppedSoTheUserCanAskAgainRightAway()
+    {
+        StoredAlice(confirmed: false);
+        _emails.FailNext = true;
+
+        var act = () => _sut.ResendVerificationAsync(new EmailRequest("alice@example.com"), null, Ct);
+
+        await act.Should().ThrowAsync<EmailDeliveryException>();
+        _codes.All.Should().BeEmpty();
+        await _sut.ResendVerificationAsync(new EmailRequest("alice@example.com"), null, Ct);
+        _emails.Sent.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task LoginAsync_WithAnUnconfirmedEmail_SendsACodeAndThrows()
+    {
+        StoredAlice(confirmed: false);
+
+        var act = () => _sut.LoginAsync(new LoginRequest("alice@example.com", "Passw0rd!"), null, Ct);
+
+        await act.Should().ThrowAsync<EmailNotConfirmedException>();
+        _emails.Sent.Should().ContainSingle();
+        _tokens.DidNotReceive().CreateToken(Arg.Any<User>());
     }
 
     [Fact]
     public async Task LoginAsync_WithValidCredentials_ReturnsTokenForThatUser()
     {
-        var alice = User.Create("Alice", "alice@example.com", "hashed:Passw0rd!");
-        _users.GetByEmailAsync("alice@example.com", Ct).Returns(alice);
+        var alice = ConfirmedAlice();
 
-        var response = await _sut.LoginAsync(new LoginRequest(" ALICE@example.com ", "Passw0rd!"), Ct);
+        var response = await _sut.LoginAsync(new LoginRequest(" ALICE@example.com ", "Passw0rd!"), null, Ct);
 
         response.User.Id.Should().Be(alice.Id);
         response.AccessToken.Should().Be(Token.Token);
@@ -86,10 +284,9 @@ public class AuthServiceTests
     [Fact]
     public async Task LoginAsync_WithWrongPassword_ThrowsInvalidCredentials()
     {
-        var alice = User.Create("Alice", "alice@example.com", "hashed:Passw0rd!");
-        _users.GetByEmailAsync("alice@example.com", Ct).Returns(alice);
+        ConfirmedAlice();
 
-        var act = () => _sut.LoginAsync(new LoginRequest("alice@example.com", "WrongPassw0rd"), Ct);
+        var act = () => _sut.LoginAsync(new LoginRequest("alice@example.com", "WrongPassw0rd"), null, Ct);
 
         await act.Should().ThrowAsync<InvalidCredentialsException>();
         _tokens.DidNotReceive().CreateToken(Arg.Any<User>());
@@ -100,7 +297,7 @@ public class AuthServiceTests
     {
         _users.GetByEmailAsync("nobody@example.com", Ct).Returns((User?)null);
 
-        var act = () => _sut.LoginAsync(new LoginRequest("nobody@example.com", "Passw0rd!"), Ct);
+        var act = () => _sut.LoginAsync(new LoginRequest("nobody@example.com", "Passw0rd!"), null, Ct);
 
         await act.Should().ThrowAsync<InvalidCredentialsException>();
     }
@@ -161,4 +358,50 @@ public class AuthServiceTests
 
         await _demo.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
+}
+
+/// <summary>Keeps codes in a list, like the real repository: removals apply right away.</summary>
+internal sealed class InMemoryCodes : IOneTimeCodeRepository
+{
+    public List<OneTimeCode> All { get; } = [];
+
+    public Task<OneTimeCode?> GetLatestAsync(Guid userId, OneTimeCodePurpose purpose, CancellationToken cancellationToken) =>
+        Task.FromResult(All.Where(c => c.UserId == userId && c.Purpose == purpose).MaxBy(c => c.CreatedAt));
+
+    public Task RemoveAllAsync(Guid userId, OneTimeCodePurpose purpose, CancellationToken cancellationToken)
+    {
+        All.RemoveAll(c => c.UserId == userId && c.Purpose == purpose);
+        return Task.CompletedTask;
+    }
+
+    public void Add(OneTimeCode code) => All.Add(code);
+
+}
+
+internal sealed class CapturingEmailSender : IEmailSender
+{
+    public List<EmailMessage> Sent { get; } = [];
+
+    public bool FailNext { get; set; }
+
+    public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
+    {
+        if (FailNext)
+        {
+            FailNext = false;
+            throw new EmailDeliveryException("Provider down.");
+        }
+
+        Sent.Add(message);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class ManualClock : TimeProvider
+{
+    private DateTimeOffset _now = new(2026, 12, 10, 12, 0, 0, TimeSpan.Zero);
+
+    public override DateTimeOffset GetUtcNow() => _now;
+
+    public void Advance(TimeSpan by) => _now += by;
 }

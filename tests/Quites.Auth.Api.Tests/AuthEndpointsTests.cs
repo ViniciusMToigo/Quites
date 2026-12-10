@@ -17,11 +17,15 @@ public class AuthEndpointsTests(AuthApiFactory factory)
 
     private static string UniqueEmail() => $"user-{Guid.NewGuid():N}@test.dev";
 
+    /// <summary>Signs up and confirms the e-mail with the code it received, which logs the user in.</summary>
     private async Task<AuthResponse> RegisterAsync(string email)
     {
-        var response = await _client.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Alice", email, Password));
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<AuthResponse>())!;
+        (await _client.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Alice", email, Password)))
+            .EnsureSuccessStatusCode();
+        var verified = await _client.PostAsJsonAsync(
+            "/api/auth/verify-email", new VerifyEmailRequest(email, factory.Emails.LastCodeFor(email)));
+        verified.EnsureSuccessStatusCode();
+        return (await verified.Content.ReadFromJsonAsync<AuthResponse>())!;
     }
 
     [Fact]
@@ -33,17 +37,82 @@ public class AuthEndpointsTests(AuthApiFactory factory)
     }
 
     [Fact]
-    public async Task Register_WithValidData_Returns201WithTokenAndLocation()
+    public async Task Register_WithValidData_Returns202AndEmailsACode_NotAToken()
+    {
+        var email = UniqueEmail();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/register")
+        {
+            Content = JsonContent.Create(new RegisterRequest("Alice", email, Password)),
+        };
+        request.Headers.AcceptLanguage.ParseAdd("pt-BR");
+
+        var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        (await response.Content.ReadFromJsonAsync<RegistrationResponse>())!.Email.Should().Be(email);
+        (await response.Content.ReadAsStringAsync()).Should().NotContain("accessToken");
+        var sent = factory.Emails.SentTo(email).Should().ContainSingle().Subject;
+        sent.Subject.Should().StartWith("Seu código do Quites");
+    }
+
+    [Fact]
+    public async Task Login_BeforeConfirming_Returns403EmailNotConfirmed_ThenTheCodeLogsIn()
+    {
+        var email = UniqueEmail();
+        await _client.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Alice", email, Password));
+
+        var login = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, Password));
+
+        login.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await login.Content.ReadFromJsonAsync<ProblemDetails>())!.Title.Should().Be("Email not confirmed");
+
+        var verified = await _client.PostAsJsonAsync(
+            "/api/auth/verify-email", new VerifyEmailRequest(email, factory.Emails.LastCodeFor(email)));
+        verified.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, Password)))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task VerifyEmail_WithAWrongCode_Returns400()
+    {
+        var email = UniqueEmail();
+        await _client.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Alice", email, Password));
+        var wrong = factory.Emails.LastCodeFor(email) == "000000" ? "111111" : "000000";
+
+        var response = await _client.PostAsJsonAsync("/api/auth/verify-email", new VerifyEmailRequest(email, wrong));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<ProblemDetails>())!.Title.Should().Be("Invalid code");
+    }
+
+    [Fact]
+    public async Task ForgotPassword_ThenReset_SetsTheNewPassword()
+    {
+        var email = UniqueEmail();
+        await RegisterAsync(email);
+
+        (await _client.PostAsJsonAsync("/api/auth/forgot-password", new EmailRequest(email)))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var reset = await _client.PostAsJsonAsync(
+            "/api/auth/reset-password", new ResetPasswordRequest(email, factory.Emails.LastCodeFor(email), "N3wPassword"));
+
+        reset.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, Password)))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, "N3wPassword")))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task ForgotPassword_ForAnUnknownEmail_Returns204AndSendsNothing()
     {
         var email = UniqueEmail();
 
-        var response = await _client.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Alice", email, Password));
+        var response = await _client.PostAsJsonAsync("/api/auth/forgot-password", new EmailRequest(email));
 
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        response.Headers.Location!.ToString().Should().EndWith("/api/auth/me");
-        var body = await response.Content.ReadFromJsonAsync<AuthResponse>();
-        body!.AccessToken.Should().NotBeNullOrWhiteSpace();
-        body.User.Email.Should().Be(email);
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        factory.Emails.SentTo(email).Should().BeEmpty();
     }
 
     [Fact]

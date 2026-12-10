@@ -17,6 +17,19 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/register-page').then((m) => m.RegisterPage),
   },
   {
+    path: 'verify-email',
+    canActivate: [guestGuard],
+    title: 'Confirm your email · Quites',
+    loadComponent: () => import('./features/auth/verify-email-page').then((m) => m.VerifyEmailPage),
+  },
+  {
+    path: 'forgot-password',
+    canActivate: [guestGuard],
+    title: 'Forgot password · Quites',
+    loadComponent: () =>
+      import('./features/auth/forgot-password-page').then((m) => m.ForgotPasswordPage),
+  },
+  {
     path: 'groups',
     canActivate: [authGuard],
     title: 'My groups · Quites',

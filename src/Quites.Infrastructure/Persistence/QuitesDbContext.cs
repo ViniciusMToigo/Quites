@@ -23,6 +23,8 @@ public sealed class QuitesDbContext(DbContextOptions<QuitesDbContext> options, T
 
     public DbSet<Settlement> Settlements => Set<Settlement>();
 
+    public DbSet<OneTimeCode> OneTimeCodes => Set<OneTimeCode>();
+
     /// <summary>
     /// Saves all tracked changes in a single transaction. A unique-key violation
     /// (e.g. two sign-ups racing for the same e-mail) becomes a <see cref="ConflictException"/>.

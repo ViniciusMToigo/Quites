@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Quites.Application.Abstractions.Demo;
+using Quites.Application.Abstractions.Email;
 using Quites.Application.Abstractions.Persistence;
 using Quites.Application.Abstractions.Security;
+using Quites.Infrastructure.Email;
 using Quites.Infrastructure.Persistence;
 using Quites.Infrastructure.Persistence.Repositories;
 using Quites.Infrastructure.Security;
@@ -28,6 +30,7 @@ public static class DependencyInjection
         services.AddScoped<IGroupRepository, GroupRepository>();
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
         services.AddScoped<ISettlementRepository, SettlementRepository>();
+        services.AddScoped<IOneTimeCodeRepository, OneTimeCodeRepository>();
         services.AddScoped<DemoSandbox>();
         services.AddScoped<IDemoSandbox>(provider => provider.GetRequiredService<DemoSandbox>());
 
@@ -37,10 +40,32 @@ public static class DependencyInjection
                 "Jwt:Issuer and Jwt:Audience are required.")
             .ValidateOnStart();
 
+        services.AddEmail(configuration);
+
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<ITokenService, TokenService>();
 
         return services;
+    }
+
+    /// <summary>Brevo when an API key is configured; otherwise e-mails only go to the log.</summary>
+    private static void AddEmail(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(EmailOptions.SectionName);
+        services.AddOptions<EmailOptions>().Bind(section);
+
+        if (string.IsNullOrWhiteSpace(section[nameof(EmailOptions.BrevoApiKey)]))
+        {
+            services.AddSingleton<IEmailSender, LoggingEmailSender>();
+        }
+        else
+        {
+            services.AddHttpClient<IEmailSender, BrevoEmailSender>(client =>
+            {
+                client.BaseAddress = new Uri(BrevoEmailSender.BaseAddress);
+                client.Timeout = TimeSpan.FromSeconds(15);
+            });
+        }
     }
 
     /// <summary>Applies pending migrations.</summary>

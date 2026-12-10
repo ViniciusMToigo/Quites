@@ -1,8 +1,16 @@
-import { HttpClient } from '@angular/common/http';
+import { DOCUMENT } from '@angular/common';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, map, tap } from 'rxjs';
 import { APP_CONFIG } from '../config/app-config';
-import { AuthResponse, LoginRequest, RegisterRequest, User } from '../models/api.models';
+import {
+  AuthResponse,
+  LoginRequest,
+  ProblemDetails,
+  RegisterRequest,
+  RegistrationResponse,
+  User,
+} from '../models/api.models';
 import { SessionStorage } from './session-storage';
 
 /** Holds the logged-in user as a signal; components read it, only this service changes it. */
@@ -11,24 +19,59 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly config = inject(APP_CONFIG);
   private readonly storage = inject(SessionStorage);
+  private readonly document = inject(DOCUMENT);
 
   private readonly session = signal<AuthResponse | null>(this.restoreSession());
 
   readonly currentUser = computed<User | null>(() => this.session()?.user ?? null);
   readonly isAuthenticated = computed(() => this.session() !== null);
 
+  /** With an unconfirmed e-mail it fails with a 403 (see {@link isEmailNotConfirmed}) and a code is sent. */
   login(request: LoginRequest): Observable<User> {
-    return this.http.post<AuthResponse>(`${this.config.authApiUrl}/auth/login`, request).pipe(
-      tap((session) => this.start(session)),
-      map((session) => session.user),
+    return this.logIn('login', request);
+  }
+
+  /** Creates the account and e-mails a code. The user logs in by confirming it ({@link verifyEmail}). */
+  register(request: RegisterRequest): Observable<RegistrationResponse> {
+    return this.http.post<RegistrationResponse>(
+      `${this.config.authApiUrl}/auth/register`,
+      request,
+      {
+        headers: this.languageHeader(),
+      },
     );
   }
 
-  register(request: RegisterRequest): Observable<User> {
-    return this.http.post<AuthResponse>(`${this.config.authApiUrl}/auth/register`, request).pipe(
-      tap((session) => this.start(session)),
-      map((session) => session.user),
+  /** Confirms the e-mail with the code sent to it, and logs in. */
+  verifyEmail(email: string, code: string): Observable<User> {
+    return this.logIn('verify-email', { email, code });
+  }
+
+  /** Sends a new confirmation code (the API waits a minute between e-mails). */
+  resendVerification(email: string): Observable<void> {
+    return this.http.post<void>(
+      `${this.config.authApiUrl}/auth/resend-verification`,
+      { email },
+      {
+        headers: this.languageHeader(),
+      },
     );
+  }
+
+  /** "Forgot my password": e-mails a reset code, if the e-mail has an account. */
+  forgotPassword(email: string): Observable<void> {
+    return this.http.post<void>(
+      `${this.config.authApiUrl}/auth/forgot-password`,
+      { email },
+      {
+        headers: this.languageHeader(),
+      },
+    );
+  }
+
+  /** Sets a new password with the reset code, and logs in. */
+  resetPassword(email: string, code: string, newPassword: string): Observable<User> {
+    return this.logIn('reset-password', { email, code, newPassword });
   }
 
   /** "Try the demo": the API creates a private copy of the demo data and logs in as its Alice. */
@@ -69,6 +112,22 @@ export class AuthService {
     return session !== null;
   }
 
+  private logIn(endpoint: string, body: object): Observable<User> {
+    return this.http
+      .post<AuthResponse>(`${this.config.authApiUrl}/auth/${endpoint}`, body, {
+        headers: this.languageHeader(),
+      })
+      .pipe(
+        tap((session) => this.start(session)),
+        map((session) => session.user),
+      );
+  }
+
+  /** E-mails go out in the app's current language (set on <html lang> by the LanguageService). */
+  private languageHeader(): Record<string, string> {
+    return { 'Accept-Language': this.document.documentElement.lang || 'en' };
+  }
+
   private start(session: AuthResponse): void {
     this.session.set(session);
     this.storage.save(session);
@@ -86,4 +145,13 @@ export class AuthService {
 
 function isExpired(session: AuthResponse): boolean {
   return new Date(session.expiresAt).getTime() <= Date.now();
+}
+
+/** The login failed only because the e-mail isn't confirmed yet: a code was just sent to it. */
+export function isEmailNotConfirmed(error: unknown): boolean {
+  return (
+    error instanceof HttpErrorResponse &&
+    error.status === 403 &&
+    (error.error as ProblemDetails | null)?.title === 'Email not confirmed'
+  );
 }

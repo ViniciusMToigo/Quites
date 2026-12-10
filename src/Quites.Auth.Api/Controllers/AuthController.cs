@@ -7,34 +7,86 @@ using Quites.Web.Common.Controllers;
 
 namespace Quites.Auth.Api.Controllers;
 
-/// <summary>User registration, login and the current user's profile.</summary>
+/// <summary>Registration with e-mail confirmation, login, password reset and the current user's profile.</summary>
 [Route("api/auth")]
 public sealed class AuthController(IAuthService authService) : ApiControllerBase
 {
-    /// <summary>Creates an account and returns an access token, so the user is logged in right away.</summary>
+    /// <summary>The app sends its current language, so e-mails go out in it.</summary>
+    private string? Language => Request.Headers.AcceptLanguage.FirstOrDefault();
+
+    /// <summary>
+    /// Creates an account and e-mails a 6-digit code to confirm the address (in the language of the
+    /// Accept-Language header). No token yet: the user logs in by confirming the e-mail.
+    /// </summary>
     [HttpPost("register")]
     [AllowAnonymous]
     [EnableRateLimiting(AuthRateLimiting.PolicyName)]
-    [ProducesResponseType<AuthResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<RegistrationResponse>(StatusCodes.Status202Accepted)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
-    public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request, CancellationToken cancellationToken)
-    {
-        var response = await authService.RegisterAsync(request, cancellationToken);
-        return CreatedAtAction(nameof(Me), response);
-    }
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<RegistrationResponse>> Register(RegisterRequest request, CancellationToken cancellationToken) =>
+        Accepted(await authService.RegisterAsync(request, Language, cancellationToken));
 
-    /// <summary>Exchanges e-mail and password for an access token.</summary>
+    /// <summary>
+    /// Exchanges e-mail and password for an access token. If the e-mail isn't confirmed yet, answers 403
+    /// ("Email not confirmed") and sends a new code.
+    /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
     [EnableRateLimiting(AuthRateLimiting.PolicyName)]
     [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken cancellationToken) =>
-        Ok(await authService.LoginAsync(request, cancellationToken));
+        Ok(await authService.LoginAsync(request, Language, cancellationToken));
+
+    /// <summary>Confirms the e-mail with the code sent to it and logs the user in.</summary>
+    [HttpPost("verify-email")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimiting.PolicyName)]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<AuthResponse>> VerifyEmail(VerifyEmailRequest request, CancellationToken cancellationToken) =>
+        Ok(await authService.VerifyEmailAsync(request, cancellationToken));
+
+    /// <summary>Sends a new confirmation code. Always 204, so it says nothing about which e-mails exist.</summary>
+    [HttpPost("resend-verification")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimiting.PolicyName)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> ResendVerification(EmailRequest request, CancellationToken cancellationToken)
+    {
+        await authService.ResendVerificationAsync(request, Language, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>"Forgot my password": e-mails a reset code. Always 204, whether the e-mail has an account or not.</summary>
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimiting.PolicyName)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> ForgotPassword(EmailRequest request, CancellationToken cancellationToken)
+    {
+        await authService.ForgotPasswordAsync(request, Language, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Sets a new password with the reset code and logs the user in.</summary>
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimiting.PolicyName)]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<AuthResponse>> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken) =>
+        Ok(await authService.ResetPasswordAsync(request, cancellationToken));
 
     /// <summary>
     /// "Try the demo": creates a private copy of the demo data (Alice, Bob, Carol, two groups) and logs

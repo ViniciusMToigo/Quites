@@ -16,6 +16,9 @@ namespace Quites.Web.Common.Errors;
 /// </summary>
 internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExceptionHandler
 {
+    /// <summary>The app tells this 403 apart from others by its title, and shows the "type the code" screen.</summary>
+    public const string EmailNotConfirmedTitle = "Email not confirmed";
+
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         var problem = exception switch
@@ -23,6 +26,9 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
             ValidationException validation => ToValidationProblem(validation),
             DomainException => Problem(StatusCodes.Status400BadRequest, "Business rule violated", exception.Message),
             InvalidCredentialsException => Problem(StatusCodes.Status401Unauthorized, "Authentication failed", exception.Message),
+            EmailNotConfirmedException => Problem(StatusCodes.Status403Forbidden, EmailNotConfirmedTitle, exception.Message),
+            InvalidCodeException => Problem(StatusCodes.Status400BadRequest, "Invalid code", exception.Message),
+            EmailDeliveryException => Problem(StatusCodes.Status503ServiceUnavailable, "Email not sent", "We couldn't send the email. Try again in a few minutes."),
             UnauthorizedAccessException => Problem(StatusCodes.Status401Unauthorized, "Unauthorized", exception.Message),
             ForbiddenException => Problem(StatusCodes.Status403Forbidden, "Forbidden", exception.Message),
             NotFoundException => Problem(StatusCodes.Status404NotFound, "Not found", exception.Message),
@@ -32,7 +38,7 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
             _ => Problem(StatusCodes.Status500InternalServerError, "Unexpected error", "An unexpected error occurred."),
         };
 
-        if (problem.Status == StatusCodes.Status500InternalServerError)
+        if (problem.Status is StatusCodes.Status500InternalServerError or StatusCodes.Status503ServiceUnavailable)
         {
             logger.LogError(exception, "Unhandled exception on {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
         }

@@ -33,6 +33,14 @@
         }
       </mat-form-field>
 
+      <a
+        class="forgot-link"
+        routerLink="/forgot-password"
+        [queryParams]="{ email: form.controls.email.value || null }"
+      >
+        {{ 'auth.login.forgotPassword' | transloco }}
+      </a>
+
       @if (error(); as key) {
         <p class="form-error" role="alert">{{ key | transloco }}</p>
       }

@@ -4,9 +4,29 @@ namespace Quites.Application.Auth;
 
 public interface IAuthService
 {
-    Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken);
+    /// <summary>
+    /// Creates an account and e-mails a code to confirm the address. No token yet: the user logs in by
+    /// confirming (<see cref="VerifyEmailAsync"/>). <paramref name="language"/> picks the e-mail's language.
+    /// </summary>
+    Task<RegistrationResponse> RegisterAsync(RegisterRequest request, string? language, CancellationToken cancellationToken);
 
-    Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken);
+    /// <summary>
+    /// Logs in. With the right password but an unconfirmed e-mail, sends a new code and throws
+    /// <see cref="Common.Exceptions.EmailNotConfirmedException"/>.
+    /// </summary>
+    Task<AuthResponse> LoginAsync(LoginRequest request, string? language, CancellationToken cancellationToken);
+
+    /// <summary>Confirms the e-mail with the code sent to it, and logs the user in.</summary>
+    Task<AuthResponse> VerifyEmailAsync(VerifyEmailRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Sends a new confirmation code. Silent for unknown or already confirmed e-mails.</summary>
+    Task ResendVerificationAsync(EmailRequest request, string? language, CancellationToken cancellationToken);
+
+    /// <summary>"Forgot my password": e-mails a reset code. Silent for unknown e-mails.</summary>
+    Task ForgotPasswordAsync(EmailRequest request, string? language, CancellationToken cancellationToken);
+
+    /// <summary>Sets a new password with the reset code, and logs the user in.</summary>
+    Task<AuthResponse> ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken);
 
     Task<UserDto> GetProfileAsync(Guid userId, CancellationToken cancellationToken);
 

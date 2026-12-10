@@ -1,5 +1,10 @@
+using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Quites.Application.Abstractions.Email;
 using Quites.Infrastructure;
 using Testcontainers.PostgreSql;
 
@@ -14,6 +19,9 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifet
     private readonly PostgreSqlContainer _database = new PostgreSqlBuilder()
         .WithImage("postgres:16-alpine")
         .Build();
+
+    /// <summary>Every e-mail the API "sent", so tests can read the codes in them.</summary>
+    public FakeEmailSender Emails { get; } = new();
 
     public async Task InitializeAsync()
     {
@@ -33,6 +41,7 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         builder.UseSetting("ConnectionStrings:Quites", _database.GetConnectionString());
         // Tests share one client IP; the limit itself is tested in RateLimitingTests.
         builder.UseSetting("RateLimiting:Auth:PermitLimit", "1000");
+        builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails));
     }
 }
 
@@ -40,4 +49,22 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifet
 public sealed class AuthApiCollection : ICollectionFixture<AuthApiFactory>
 {
     public const string Name = "Auth API";
+}
+
+public sealed class FakeEmailSender : IEmailSender
+{
+    private readonly ConcurrentQueue<EmailMessage> _sent = new();
+
+    public IReadOnlyList<EmailMessage> SentTo(string email) =>
+        _sent.Where(m => m.ToEmail == email).ToList();
+
+    /// <summary>The 6-digit code of the last e-mail sent to this address.</summary>
+    public string LastCodeFor(string email) =>
+        Regex.Match(SentTo(email)[^1].TextBody, @"\b\d{6}\b").Value;
+
+    public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
+    {
+        _sent.Enqueue(message);
+        return Task.CompletedTask;
+    }
 }
