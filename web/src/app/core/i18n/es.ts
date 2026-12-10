@@ -8,6 +8,7 @@ export const es: Translation = {
     demoBanner: 'Modo demostración: todo lo que hagas aquí se borra al cerrar sesión.',
   },
   common: {
+    close: 'Cerrar',
     cancel: 'Cancelar',
     save: 'Guardar',
     delete: 'Eliminar',
@@ -113,13 +114,9 @@ export const es: Translation = {
     currencyHint: 'Todos los gastos del grupo están en esta moneda.',
     currencyChanged: 'Moneda cambiada.',
     currencyLocked: 'La moneda solo se puede cambiar mientras el grupo no tenga gastos.',
-    tabs: {
-      expenses: 'Gastos',
-      balances: 'Saldos',
-      members: 'Miembros',
-    },
   },
   members: {
+    title: 'Miembros',
     hint: 'Quien aún no tiene cuenta recibe una invitación por correo.',
     add: 'Agregar',
     added: 'Miembro agregado.',
@@ -156,6 +153,7 @@ export const es: Translation = {
   },
   expenses: {
     balance: {
+      details: 'Ver saldos',
       getBack: 'Tienes {{ amount }} por recibir',
       owe: 'Tienes {{ amount }} por pagar',
       settled: 'Estás al día en este grupo',
@@ -174,6 +172,13 @@ export const es: Translation = {
     paid: '{{ name }} pagó {{ amount }}',
     youPaid: 'Pagaste {{ amount }}',
     you: 'Tú',
+    part: {
+      getsBack: 'recibe {{ amount }}',
+      getsBackYou: 'recibes {{ amount }}',
+      owes: 'debe {{ amount }}',
+      owesYou: 'debes {{ amount }}',
+      even: 'nada que saldar',
+    },
     formerMember: 'Ex miembro',
     splitBy: {
       Some: 'dividido entre {{ count }}',
@@ -231,6 +236,7 @@ export const es: Translation = {
     },
   },
   balances: {
+    dialogTitle: 'Saldos y pagos',
     loading: 'Cargando saldos',
     suggested: 'Pagos sugeridos',
     settledUp: 'Todos están a mano.',

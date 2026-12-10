@@ -15,6 +15,7 @@ import { LanguageService } from '../../core/i18n/language';
 import { MoneyPipe } from '../../core/i18n/money.pipe';
 import { Expense, ExpenseRequest, Group } from '../../core/models/api.models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
+import { BalancesDialog } from '../balances/balances-dialog';
 import { ExpenseDialog, ExpenseDialogData } from './expense-dialog';
 import { Notifier } from '../../shared/notifier';
 
@@ -38,6 +39,7 @@ export class ExpensesPanel {
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly notifier = inject(Notifier);
+  private readonly money = new MoneyPipe();
   protected readonly language = inject(LanguageService);
 
   readonly group = input.required<Group>();
@@ -123,6 +125,38 @@ export class ExpensesPanel {
       return Math.round((expense.amount - (share ?? 0)) * 100) / 100;
     }
     return share === undefined ? null : -share;
+  }
+
+  /**
+   * What the expense means for each person: the payer gets back what the others owe (positive), each
+   * of the others owes their part (negative). The payer comes first.
+   */
+  protected parts(expense: Expense): { userId: string; net: number }[] {
+    const own = expense.shares.find((s) => s.userId === expense.paidByUserId)?.amount ?? 0;
+    const payer = {
+      userId: expense.paidByUserId,
+      net: Math.round((expense.amount - own) * 100) / 100,
+    };
+    const others = expense.shares
+      .filter((s) => s.userId !== expense.paidByUserId)
+      .map((s) => ({ userId: s.userId, net: -s.amount }));
+    return [payer, ...others];
+  }
+
+  /** "gets back R$ 45,00" / "owes R$ 45,00", or "you get back…" for the current user (English needs it). */
+  protected partLabel(part: { userId: string; net: number }): string {
+    const amount = this.money.transform(Math.abs(part.net), this.group().currency);
+    const you = part.userId === this.me() ? 'You' : '';
+    const key = part.net > 0 ? `getsBack${you}` : part.net < 0 ? `owes${you}` : 'even';
+    return this.language.translate(`expenses.part.${key}`, { amount });
+  }
+
+  /** The balances and payments of the group. Paying someone changes the balance shown here. */
+  protected openBalances(): void {
+    this.dialog
+      .open(BalancesDialog, { data: this.group(), autoFocus: false, maxWidth: '95vw' })
+      .afterClosed()
+      .subscribe(() => this.balances.reload());
   }
 
   /**

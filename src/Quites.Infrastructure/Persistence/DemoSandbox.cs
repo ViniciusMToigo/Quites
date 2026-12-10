@@ -15,6 +15,21 @@ public static class DemoData
     public const string EmailDomain = "demo.quites.dev";
     public const string TripGroupName = "Trip to Floripa";
     public const string ApartmentGroupName = "Apartment 42";
+    public const string SummerGroupName = "Summer house";
+
+    /// <summary>Expenses of <see cref="SummerGroupName"/>: a long list, to see the app with plenty of data.</summary>
+    public static readonly (string Description, decimal Amount)[] SummerExpenses =
+    [
+        ("House rental (deposit)", 1500.00m), ("Supermarket", 412.35m), ("Barbecue meat", 286.90m),
+        ("Beer and ice", 154.00m), ("Gas for the trip", 320.00m), ("Tolls", 87.60m), ("Pharmacy", 46.20m),
+        ("Bakery", 38.50m), ("Fish market", 198.00m), ("Pizza night", 167.80m), ("Beach chairs", 120.00m),
+        ("Sunscreen", 79.90m), ("Ice cream", 42.00m), ("Kayak rental", 240.00m), ("Fruit stand", 55.40m),
+        ("Charcoal", 36.00m), ("Wine", 189.00m), ("Cleaning lady", 250.00m), ("Gas refill", 130.00m),
+        ("Board games", 98.70m), ("Snacks for the road", 64.30m), ("Lunch at the pier", 312.50m),
+        ("Parking", 40.00m), ("Açaí", 57.00m), ("Fishing gear", 145.00m), ("Firewood", 60.00m),
+        ("Breakfast supplies", 118.25m), ("Dinner out", 426.00m), ("Bike rental", 180.00m),
+        ("House rental (balance)", 1500.00m),
+    ];
 }
 
 /// <summary>
@@ -88,9 +103,14 @@ public sealed class DemoSandbox(QuitesDbContext db, IPasswordHasher passwordHash
         var apartment = Group.Create(DemoData.ApartmentGroupName, bob.Id, "BRL");
         apartment.AddMember(alice.Id);
 
+        var summer = Group.Create(DemoData.SummerGroupName, alice.Id, "BRL");
+        summer.AddMember(bob.Id);
+        summer.AddMember(carol.Id);
+
         var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
 
-        db.Groups.AddRange(trip, apartment);
+        db.Groups.AddRange(trip, apartment, summer);
+        AddSummerExpenses(summer, today, alice, bob, carol);
         db.Expenses.AddRange(
             Expense.Create(trip, "Airbnb (3 nights)", 1200.00m, today.AddDays(-10), alice.Id),
             Expense.Create(trip, "Dinner at the beach", 345.60m, today.AddDays(-9), bob.Id),
@@ -106,5 +126,29 @@ public sealed class DemoSandbox(QuitesDbContext db, IPasswordHasher passwordHash
 
         // A payment already made, so the demo shows partially settled balances.
         db.Settlements.Add(Settlement.Create(trip, carol.Id, alice.Id, 100.00m, today.AddDays(-2)));
+    }
+
+    /// <summary>
+    /// A long list of expenses over two months, with payers taking turns and a few custom splits, so the
+    /// demo shows how the app looks with lots of data.
+    /// </summary>
+    private void AddSummerExpenses(Group summer, DateOnly today, User alice, User bob, User carol)
+    {
+        User[] payers = [alice, bob, carol];
+        for (var i = 0; i < DemoData.SummerExpenses.Length; i++)
+        {
+            var (description, amount) = DemoData.SummerExpenses[i];
+            var date = today.AddDays(-60 + i * 2);
+            var payer = payers[i % payers.Length];
+            ExpenseSplit? split = (i % 7) switch
+            {
+                // Now and then only two of them take part, or a couple counts double.
+                3 => ExpenseSplit.EqualAmong([alice.Id, bob.Id]),
+                5 => new ExpenseSplit(SplitMethod.Shares,
+                    [new SplitPart(alice.Id, 1m), new SplitPart(bob.Id, 1m), new SplitPart(carol.Id, 2m)]),
+                _ => null,
+            };
+            db.Expenses.Add(Expense.Create(summer, description, amount, date, payer.Id, split));
+        }
     }
 }

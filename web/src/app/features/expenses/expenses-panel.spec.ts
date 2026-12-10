@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 import { ALICE, BOB, TEST_CONFIG, TRIP, sessionFor } from '../../../testing/test-config';
 import { APP_CONFIG } from '../../core/config/app-config';
 import { Expense } from '../../core/models/api.models';
+import { BalancesDialog } from '../balances/balances-dialog';
 import { ExpensesPanel } from './expenses-panel';
 
 describe('ExpensesPanel', () => {
@@ -104,7 +105,10 @@ describe('ExpensesPanel', () => {
     const shares = [...first.querySelectorAll('.shares li')].map((li) =>
       [...li.querySelectorAll('span')].map((span) => span.textContent!.trim()).join(' '),
     );
-    expect(shares).toEqual(['You R$45.00', 'Bob R$45.00']);
+    // Bob paid: he gets back Alice's part (green); Alice owes it (red).
+    expect(shares).toEqual(['Bob gets back R$45.00', 'You owe R$45.00']);
+    expect(first.querySelector('.shares li.receive')!.textContent).toContain('Bob');
+    expect(first.querySelector('.shares li.pay')!.textContent).toContain('You');
     expect(first.textContent).toContain('Edit');
     expect(first.textContent).toContain('Delete');
   });
@@ -149,6 +153,24 @@ describe('ExpensesPanel', () => {
     expect(items[1].textContent).toContain('split by percentage');
     expect(items[2].textContent).toContain('split among 1');
     expect(items[2].textContent).toContain('you are not part of it');
+  });
+
+  it('opens the balances from the current user balance, and refreshes it afterwards', async () => {
+    const element = await renderWith([], TRIP, 30);
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(undefined),
+    } as never);
+
+    element.querySelector<HTMLButtonElement>('.my-balance')!.click();
+
+    expect(open.mock.calls[0][0]).toBe(BalancesDialog);
+    expect(open.mock.calls[0][1]!.data).toEqual(TRIP);
+    TestBed.tick();
+    httpTesting.expectOne(`${TEST_CONFIG.apiUrl}/groups/${TRIP.id}/balances`).flush({
+      groupId: TRIP.id,
+      balances: [],
+      suggestedTransfers: [],
+    });
   });
 
   it('shows an empty state when there are no expenses', async () => {

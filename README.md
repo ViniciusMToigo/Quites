@@ -251,6 +251,7 @@ Click **"Try the demo"** on the login page: no account or password needed. The A
 
 - **"Trip to Floripa"**: Alice, Bob and Carol, managed by Alice, 5 expenses (one only for Alice and Bob), and a payment from Carol to Alice.
 - **"Apartment 42"**: Bob and Alice, managed by Bob, 3 expenses (one split 40% / 60%).
+- **"Summer house"**: Alice, Bob and Carol, managed by Alice, 30 expenses over two months, to see the app with a long list.
 
 A banner shows the app is in demo mode. Everything done there stays in that copy: other visitors never see it, and **logging out deletes it**. Copies of visitors who leave without logging out are deleted after 6 hours. Demo people are sealed off: a visitor can't add real users to a demo group, and real users can't add demo people (see `DemoSandbox` in `Quites.Infrastructure`).
 
@@ -425,7 +426,7 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 
 ```bash
 dotnet test                       # backend: 362 tests (Docker must be running)
-cd web && npm test                # frontend: 102 tests (watch mode)
+cd web && npm test                # frontend: 103 tests (watch mode)
 cd web && npm run test:ci         # frontend, single run
 ```
 
@@ -436,7 +437,7 @@ cd web && npm run test:ci         # frontend, single run
 | `Quites.Infrastructure.Tests` (38) | integration, **real PostgreSQL via Testcontainers** | mappings, repositories, cascades, unique e-mail, demo copies (create, delete, clean up); PBKDF2, JWT and Brevo sender unit tests |
 | `Quites.Auth.Api.Tests` (17) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | status codes, ProblemDetails, tokens, e-mail confirmation and password reset (with a fake e-mail sender), login rate limit |
 | `Quites.Api.Tests` (34) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, production startup |
-| `web` (102) | unit, Vitest | auth service, session storage, interceptor, guards, API clients, i18n, split preview, pages and dialogs |
+| `web` (103) | unit, Vitest | auth service, session storage, interceptor, guards, API clients, i18n, split preview, pages and dialogs |
 
 **TDD.** Every backend layer was written test-first. The git history shows each step as a `test:` commit (failing tests and stubs) followed by a `feat:` commit (implementation).
 

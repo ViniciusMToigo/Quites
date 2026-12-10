@@ -21,6 +21,16 @@
   }
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.members-link {
+  color: var(--mat-sys-on-surface-variant);
+}
+
 .state-message {
   display: flex;
   flex-direction: column;

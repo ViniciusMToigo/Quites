@@ -41,8 +41,23 @@
 
 // What the current user gets back (green) or owes (red) in the whole group.
 .my-balance {
-  font: var(--mat-sys-title-medium);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 4px 8px;
+  margin-left: -8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
   color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-title-medium);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--mat-sys-surface-container-low);
+  }
 
   &.receive {
     color: var(--quites-receive);
@@ -50,6 +65,19 @@
 
   &.pay {
     color: var(--quites-pay);
+  }
+
+  .see-balances {
+    display: inline-flex;
+    align-items: center;
+    color: var(--mat-sys-primary);
+    font: var(--mat-sys-label-medium);
+
+    mat-icon {
+      width: 18px;
+      height: 18px;
+      font-size: 18px;
+    }
   }
 }
 
@@ -163,6 +191,14 @@
 
   .me {
     font-weight: 500;
+  }
+
+  .receive {
+    color: var(--quites-receive);
+  }
+
+  .pay {
+    color: var(--quites-pay);
   }
 }
 

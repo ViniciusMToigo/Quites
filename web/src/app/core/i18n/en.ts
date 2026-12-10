@@ -11,6 +11,7 @@ export const en = {
     demoBanner: 'Demo mode: everything you do here is deleted when you log out.',
   },
   common: {
+    close: 'Close',
     cancel: 'Cancel',
     save: 'Save',
     delete: 'Delete',
@@ -116,13 +117,9 @@ export const en = {
     currencyHint: 'Every expense of the group is in this currency.',
     currencyChanged: 'Currency changed.',
     currencyLocked: 'The currency can only change while the group has no expenses.',
-    tabs: {
-      expenses: 'Expenses',
-      balances: 'Balances',
-      members: 'Members',
-    },
   },
   members: {
+    title: 'Members',
     hint: 'Anyone without an account gets an invitation by email.',
     add: 'Add',
     added: 'Member added.',
@@ -157,6 +154,7 @@ export const en = {
   },
   expenses: {
     balance: {
+      details: 'See balances',
       getBack: 'You get back {{ amount }}',
       owe: 'You owe {{ amount }}',
       settled: 'You are settled up in this group',
@@ -176,6 +174,13 @@ export const en = {
     paid: '{{ name }} paid {{ amount }}',
     youPaid: 'You paid {{ amount }}',
     you: 'You',
+    part: {
+      getsBack: 'gets back {{ amount }}',
+      getsBackYou: 'get back {{ amount }}',
+      owes: 'owes {{ amount }}',
+      owesYou: 'owe {{ amount }}',
+      even: 'nothing to settle',
+    },
     formerMember: 'Former member',
     splitBy: {
       Some: 'split among {{ count }}',
@@ -233,6 +238,7 @@ export const en = {
     },
   },
   balances: {
+    dialogTitle: 'Balances and payments',
     loading: 'Loading balances',
     suggested: 'Suggested payments',
     settledUp: 'Everyone is settled up.',

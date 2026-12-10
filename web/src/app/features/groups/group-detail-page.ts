@@ -6,7 +6,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -19,17 +18,15 @@ import { Group } from '../../core/models/api.models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
 import { PromptDialog, PromptDialogData } from '../../shared/prompt-dialog';
 import { CurrencyDialog, CurrencyDialogData } from './currency-dialog';
-import { BalancesPanel } from '../balances/balances-panel';
 import { ExpensesPanel } from '../expenses/expenses-panel';
-import { MembersPanel } from './members-panel';
+import { MembersDialog, MembersDialogData } from './members-dialog';
 import { Notifier } from '../../shared/notifier';
 
-/** One group: its expenses, balances and members, in tabs. */
+/** One group: its expenses; the members and the balances open in dialogs. */
 @Component({
   selector: 'app-group-detail-page',
   imports: [
     RouterLink,
-    MatTabsModule,
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
@@ -37,8 +34,6 @@ import { Notifier } from '../../shared/notifier';
     MatTooltipModule,
     TranslocoPipe,
     ExpensesPanel,
-    BalancesPanel,
-    MembersPanel,
   ],
   templateUrl: './group-detail-page.html',
   styleUrl: './group-detail-page.scss',
@@ -70,7 +65,21 @@ export class GroupDetailPage {
 
   protected readonly errorKey = errorKey;
 
-  /** The members tab returns the updated group; no need to fetch it again. */
+  protected openMembers(): void {
+    const data: MembersDialogData = {
+      group: computed(() => this.group.value()!),
+      groupChange: (group) => this.onGroupChanged(group),
+      reload: () => this.group.reload(),
+      left: () => this.onLeft(),
+    };
+    this.dialog.open<MembersDialog, MembersDialogData>(MembersDialog, {
+      data,
+      autoFocus: false,
+      maxWidth: '95vw',
+    });
+  }
+
+  /** The members dialog returns the updated group; no need to fetch it again. */
   protected onGroupChanged(group: Group): void {
     this.group.set(group);
   }

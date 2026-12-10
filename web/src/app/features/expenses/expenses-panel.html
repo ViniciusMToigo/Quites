@@ -13,23 +13,32 @@
 } @else {
   <div class="toolbar">
     @let balance = myBalance();
-    <div
+    <!-- Opens the balances and payments (they used to be a tab). -->
+    <button
+      type="button"
       class="my-balance"
       [class.receive]="balance !== null && balance > 0"
       [class.pay]="balance !== null && balance < 0"
+      (click)="openBalances()"
     >
-      @if (balance === null) {
-        <span class="placeholder" aria-hidden="true">&nbsp;</span>
-      } @else if (balance > 0) {
-        {{
-          'expenses.balance.getBack' | transloco: { amount: (balance | money: group().currency) }
-        }}
-      } @else if (balance < 0) {
-        {{ 'expenses.balance.owe' | transloco: { amount: (-balance | money: group().currency) } }}
-      } @else {
-        {{ 'expenses.balance.settled' | transloco }}
-      }
-    </div>
+      <span>
+        @if (balance === null) {
+          &nbsp;
+        } @else if (balance > 0) {
+          {{
+            'expenses.balance.getBack' | transloco: { amount: (balance | money: group().currency) }
+          }}
+        } @else if (balance < 0) {
+          {{ 'expenses.balance.owe' | transloco: { amount: (-balance | money: group().currency) } }}
+        } @else {
+          {{ 'expenses.balance.settled' | transloco }}
+        }
+      </span>
+      <span class="see-balances">
+        {{ 'expenses.balance.details' | transloco }}
+        <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      </span>
+    </button>
     <!-- Wide screens get the labelled button; phones a round "+" on the same line. -->
     <button mat-flat-button class="add-wide" type="button" (click)="add()">
       <mat-icon>add</mat-icon>
@@ -105,11 +114,16 @@
                   · {{ label.key | transloco: { count: label.count } }}
                 }
               </p>
+              <!-- Who gets money back (green) and who owes (red) because of this expense. -->
               <ul class="shares">
-                @for (share of expense.shares; track share.userId) {
-                  <li [class.me]="share.userId === me()">
-                    <span>{{ nameOf(share.userId) }}</span>
-                    <span>{{ share.amount | money: group().currency }}</span>
+                @for (part of parts(expense); track part.userId) {
+                  <li
+                    [class.me]="part.userId === me()"
+                    [class.receive]="part.net > 0"
+                    [class.pay]="part.net < 0"
+                  >
+                    <span>{{ nameOf(part.userId) }}</span>
+                    <span>{{ partLabel(part) }}</span>
                   </li>
                 }
               </ul>

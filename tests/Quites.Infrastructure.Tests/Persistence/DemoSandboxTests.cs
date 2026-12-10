@@ -42,6 +42,9 @@ public class DemoSandboxTests(PostgresFixture fixture) : DatabaseTest(fixture)
         trip.Currency.Should().Be("BRL");
         (await db.Expenses.CountAsync(e => e.GroupId == trip.Id, Ct)).Should().Be(5);
         (await db.Settlements.CountAsync(s => s.GroupId == trip.Id, Ct)).Should().Be(1);
+
+        var summer = await db.Groups.SingleAsync(g => g.Name == DemoData.SummerGroupName && ids.Contains(g.OwnerUserId), Ct);
+        (await db.Expenses.CountAsync(e => e.GroupId == summer.Id, Ct)).Should().Be(DemoData.SummerExpenses.Length);
     }
 
     [Fact]

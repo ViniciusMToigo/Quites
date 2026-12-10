@@ -89,7 +89,7 @@ public sealed class AuthController(IAuthService authService) : ApiControllerBase
         Ok(await authService.ResetPasswordAsync(request, cancellationToken));
 
     /// <summary>
-    /// "Try the demo": creates a private copy of the demo data (Alice, Bob, Carol, two groups) and logs
+    /// "Try the demo": creates a private copy of the demo data (Alice, Bob, Carol, three groups) and logs
     /// in as its Alice. Nothing done in it is visible to anyone else.
     /// </summary>
     [HttpPost("demo")]
