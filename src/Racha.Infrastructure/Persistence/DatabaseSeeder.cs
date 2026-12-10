@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Racha.Application.Abstractions.Security;
 using Racha.Domain.Expenses;
 using Racha.Domain.Groups;
+using Racha.Domain.Settlements;
 using Racha.Domain.Users;
 
 namespace Racha.Infrastructure.Persistence;
@@ -71,11 +72,11 @@ public sealed class DatabaseSeeder(RachaDbContext db, IPasswordHasher passwordHa
 
     private void AddDemoGroups(User alice, User bob, User carol)
     {
-        var trip = Group.Create(DemoData.TripGroupName, alice.Id);
+        var trip = Group.Create(DemoData.TripGroupName, alice.Id, "BRL");
         trip.AddMember(bob.Id);
         trip.AddMember(carol.Id);
 
-        var apartment = Group.Create(DemoData.ApartmentGroupName, bob.Id);
+        var apartment = Group.Create(DemoData.ApartmentGroupName, bob.Id, "BRL");
         apartment.AddMember(alice.Id);
 
         var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
@@ -88,5 +89,8 @@ public sealed class DatabaseSeeder(RachaDbContext db, IPasswordHasher passwordHa
             Expense.Create(trip, "Groceries", 213.37m, today.AddDays(-7), alice.Id),
             Expense.Create(apartment, "Internet bill", 120.00m, today.AddDays(-3), bob.Id),
             Expense.Create(apartment, "Cleaning supplies", 57.90m, today.AddDays(-1), alice.Id));
+
+        // A payment already made, so the demo shows partially settled balances.
+        db.Settlements.Add(Settlement.Create(trip, carol.Id, alice.Id, 100.00m, today.AddDays(-2)));
     }
 }

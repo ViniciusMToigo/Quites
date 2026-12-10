@@ -16,6 +16,7 @@ public class GroupServiceTests
     private readonly IGroupRepository _groups = Substitute.For<IGroupRepository>();
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IExpenseRepository _expenses = Substitute.For<IExpenseRepository>();
+    private readonly ISettlementRepository _settlements = Substitute.For<ISettlementRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly GroupService _sut;
 
@@ -26,6 +27,7 @@ public class GroupServiceTests
             _groups,
             _users,
             _expenses,
+            _settlements,
             _unitOfWork,
             new CreateGroupRequestValidator(),
             new UpdateGroupRequestValidator(),
@@ -239,5 +241,28 @@ public class GroupServiceTests
         var result = await _sut.UpdateAsync(Alice.Id, group.Id, new UpdateGroupRequest("Renamed", "brl"), Ct);
 
         result.Name.Should().Be("Renamed");
+    }
+
+    [Fact]
+    public async Task UpdateAsync_CurrencyOfAGroupWithPayments_ThrowsConflict()
+    {
+        var group = StoredGroup(Alice, Bob);
+        _expenses.AnyInGroupAsync(group.Id, Ct).Returns(false);
+        _settlements.AnyInGroupAsync(group.Id, Ct).Returns(true);
+
+        var act = () => _sut.UpdateAsync(Alice.Id, group.Id, new UpdateGroupRequest(group.Name, "USD"), Ct);
+
+        await act.Should().ThrowAsync<ConflictException>();
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WithoutCurrency_KeepsTheCurrentOne()
+    {
+        var group = StoredGroup(Alice, Bob);
+
+        var result = await _sut.UpdateAsync(Alice.Id, group.Id, new UpdateGroupRequest("Renamed"), Ct);
+
+        result.Name.Should().Be("Renamed");
+        result.Currency.Should().Be("BRL");
     }
 }

@@ -18,7 +18,7 @@ internal static class TestData
     /// <summary>Creates a group whose first member is the creator.</summary>
     public static Group GroupWith(params Guid[] members)
     {
-        var group = Group.Create("Trip to Floripa", members[0]);
+        var group = Group.Create("Trip to Floripa", members[0], "BRL");
         foreach (var member in members.Skip(1))
         {
             group.AddMember(member);

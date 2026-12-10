@@ -18,12 +18,14 @@ export class GroupsApi {
     return this.http.get<Group>(`${this.baseUrl}/${groupId}`);
   }
 
-  create(name: string, currency: string): Observable<Group> {
-    return this.http.post<Group>(this.baseUrl, { name, currency });
+  /** The currency is chosen afterwards, on the group's page. */
+  create(name: string): Observable<Group> {
+    return this.http.post<Group>(this.baseUrl, { name });
   }
 
   /** Renames the group and/or changes its currency (409 if it already has expenses). */
-  update(groupId: string, changes: { name: string; currency: string }): Observable<Group> {
+  /** `currency: null` keeps the current one. */
+  update(groupId: string, changes: { name: string; currency: string | null }): Observable<Group> {
     return this.http.put<Group>(`${this.baseUrl}/${groupId}`, changes);
   }
 

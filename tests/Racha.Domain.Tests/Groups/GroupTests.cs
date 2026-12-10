@@ -113,9 +113,9 @@ public class GroupTests
     }
 
     [Fact]
-    public void Create_UsesBrazilianRealsByDefault()
+    public void Create_WithoutCurrency_LeavesItToBeChosenLater()
     {
-        Group.Create("House", Alice).Currency.Should().Be("BRL");
+        Group.Create("House", Alice).Currency.Should().BeNull();
     }
 
     [Fact]

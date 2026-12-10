@@ -24,7 +24,21 @@
             ? ('common.oneMember' | transloco)
             : ('common.manyMembers' | transloco: { count: current.members.length })
         }}
-        · {{ current.currency }}
+        ·
+        @if (isCreator()) {
+          <button
+            type="button"
+            class="currency"
+            [class.missing]="!current.currency"
+            (click)="changeCurrency(current)"
+            [matTooltip]="'group.changeCurrency' | transloco"
+          >
+            {{ current.currency ?? ('group.chooseCurrency' | transloco) }}
+            <mat-icon aria-hidden="true">arrow_drop_down</mat-icon>
+          </button>
+        } @else {
+          {{ current.currency ?? ('group.noCurrency' | transloco) }}
+        }
       </p>
     </div>
 
@@ -57,13 +71,13 @@
   <mat-tab-group mat-stretch-tabs="false" animationDuration="150ms">
     <mat-tab [label]="'group.tabs.expenses' | transloco">
       <ng-template matTabContent>
-        <app-expenses-panel [group]="current" />
+        <app-expenses-panel [group]="current" (chooseCurrency)="changeCurrency(current)" />
       </ng-template>
     </mat-tab>
     <!-- Lazy tab content is recreated on every visit, so balances are always fresh. -->
     <mat-tab [label]="'group.tabs.balances' | transloco">
       <ng-template matTabContent>
-        <app-balances-panel [groupId]="current.id" [currency]="current.currency" />
+        <app-balances-panel [group]="current" />
       </ng-template>
     </mat-tab>
     <mat-tab [label]="'group.tabs.members' | transloco">

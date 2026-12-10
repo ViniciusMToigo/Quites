@@ -12,6 +12,19 @@ h2 {
   font: var(--mat-sys-title-medium);
 }
 
+.section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+
+  h2 {
+    margin: 0;
+  }
+}
+
 ul {
   display: grid;
   gap: 8px;
@@ -21,7 +34,8 @@ ul {
 }
 
 .transfer,
-.balance {
+.balance,
+.payment {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -60,6 +74,18 @@ ul {
 
   &.settled .amount {
     color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.payment {
+  .info {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .meta {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-small);
   }
 }
 

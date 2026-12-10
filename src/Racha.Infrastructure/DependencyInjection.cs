@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IGroupRepository, GroupRepository>();
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
+        services.AddScoped<ISettlementRepository, SettlementRepository>();
         services.AddScoped<DatabaseSeeder>();
 
         services.AddOptions<JwtOptions>()

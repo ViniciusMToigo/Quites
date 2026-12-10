@@ -5,6 +5,7 @@ import { TEST_CONFIG } from '../../../testing/test-config';
 import { APP_CONFIG } from '../config/app-config';
 import { ExpensesApi } from './expenses-api';
 import { GroupsApi } from './groups-api';
+import { SettlementsApi } from './settlements-api';
 
 /** Checks that every client method hits the right URL with the right verb and body. */
 describe('API clients', () => {
@@ -40,8 +41,8 @@ describe('API clients', () => {
     groups.get('g1').subscribe();
     expectCall('GET', `${api}/groups/g1`);
 
-    groups.create('Trip', 'USD').subscribe();
-    expectCall('POST', `${api}/groups`, { name: 'Trip', currency: 'USD' });
+    groups.create('Trip').subscribe();
+    expectCall('POST', `${api}/groups`, { name: 'Trip' });
 
     groups.update('g1', { name: 'Beach', currency: 'BRL' }).subscribe();
     expectCall('PUT', `${api}/groups/g1`, { name: 'Beach', currency: 'BRL' });
@@ -71,5 +72,19 @@ describe('API clients', () => {
 
     expenses.balances('g1').subscribe();
     expectCall('GET', `${api}/groups/g1/balances`);
+  });
+
+  it('SettlementsApi', () => {
+    const settlements = TestBed.inject(SettlementsApi);
+    const request = { fromUserId: 'u2', toUserId: 'u1', amount: 30, date: '2026-11-04' };
+
+    settlements.list('g1').subscribe();
+    expectCall('GET', `${api}/groups/g1/settlements`);
+
+    settlements.create('g1', request).subscribe();
+    expectCall('POST', `${api}/groups/g1/settlements`, request);
+
+    settlements.delete('s1').subscribe();
+    expectCall('DELETE', `${api}/settlements/s1`);
   });
 });

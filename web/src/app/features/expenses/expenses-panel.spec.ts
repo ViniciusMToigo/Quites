@@ -24,7 +24,7 @@ describe('ExpensesPanel', () => {
     ],
   };
 
-  async function renderWith(expenses: Expense[]) {
+  async function renderWith(expenses: Expense[], group = TRIP) {
     localStorage.setItem('racha.session', JSON.stringify(sessionFor(ALICE)));
     TestBed.configureTestingModule({
       imports: [ExpensesPanel],
@@ -37,7 +37,7 @@ describe('ExpensesPanel', () => {
     httpTesting = TestBed.inject(HttpTestingController);
 
     const fixture = TestBed.createComponent(ExpensesPanel);
-    fixture.componentRef.setInput('group', TRIP);
+    fixture.componentRef.setInput('group', group);
     TestBed.tick();
 
     httpTesting.expectOne(`${TEST_CONFIG.apiUrl}/groups/${TRIP.id}/expenses`).flush(expenses);
@@ -68,6 +68,16 @@ describe('ExpensesPanel', () => {
 
     expect(element.textContent).toContain('No expenses yet');
     expect(element.querySelector('.total .value')!.textContent).toContain('R$0.00');
+  });
+
+  it('asks for the currency before any expense can be added', async () => {
+    // TRIP's creator is Alice, the logged-in user.
+    const element = await renderWith([], { ...TRIP, currency: null });
+
+    expect(element.querySelector('.currency-needed')!.textContent).toContain(
+      'Choose the group’s currency to start adding expenses.',
+    );
+    expect(element.textContent).not.toContain('Add expense');
   });
 });
 

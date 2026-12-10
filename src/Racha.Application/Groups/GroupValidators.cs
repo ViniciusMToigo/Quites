@@ -8,7 +8,7 @@ public sealed class CreateGroupRequestValidator : AbstractValidator<CreateGroupR
     public CreateGroupRequestValidator()
     {
         RuleFor(r => r.Name).NotEmpty().MaximumLength(Group.MaxNameLength);
-        RuleFor(r => r.Currency).SupportedCurrency();
+        RuleFor(r => r.Currency!).SupportedCurrency().When(r => r.Currency is not null);
     }
 }
 
@@ -17,7 +17,7 @@ public sealed class UpdateGroupRequestValidator : AbstractValidator<UpdateGroupR
     public UpdateGroupRequestValidator()
     {
         RuleFor(r => r.Name).NotEmpty().MaximumLength(Group.MaxNameLength);
-        RuleFor(r => r.Currency).SupportedCurrency();
+        RuleFor(r => r.Currency!).SupportedCurrency().When(r => r.Currency is not null);
     }
 }
 

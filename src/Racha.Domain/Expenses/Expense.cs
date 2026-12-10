@@ -59,7 +59,7 @@ public sealed class Expense : Entity
         }
 
         var newShares = EqualSplitter.Split(
-            amount, group.Members.Select(m => m.UserId), Currencies.DecimalPlaces(group.Currency));
+            amount, group.Members.Select(m => m.UserId), group.CurrencyDecimalPlaces());
 
         Description = validDescription;
         Amount = amount;

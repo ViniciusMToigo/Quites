@@ -157,4 +157,21 @@ public class GroupsEndpointsTests(RachaApiFactory factory)
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
+
+    [Fact]
+    public async Task GroupWithoutCurrency_RejectsExpensesUntilOneIsChosen()
+    {
+        var alice = await factory.CreateUserAsync("Alice");
+        var created = await alice.Client.PostAsJsonAsync("/api/groups", new { name = "House" });
+        var group = (await created.Content.ReadFromJsonAsync<GroupDto>())!;
+        group.Currency.Should().BeNull();
+        var expense = new Racha.Application.Expenses.ExpenseRequest("Rent", 100m, ApiTestHelpers.Today, alice.User.Id);
+
+        var rejected = await alice.Client.PostAsJsonAsync($"/api/groups/{group.Id}/expenses", expense);
+        await alice.Client.PutAsJsonAsync($"/api/groups/{group.Id}", new UpdateGroupRequest("House", "EUR"));
+        var accepted = await alice.Client.PostAsJsonAsync($"/api/groups/{group.Id}/expenses", expense);
+
+        rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        accepted.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
 }

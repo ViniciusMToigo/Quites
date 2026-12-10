@@ -106,7 +106,6 @@ namespace Racha.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_by_user_id");
 
                     b.Property<string>("Currency")
-                        .IsRequired()
                         .HasMaxLength(3)
                         .HasColumnType("character(3)")
                         .HasColumnName("currency")
@@ -144,6 +143,52 @@ namespace Racha.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_group_members_user_id");
 
                     b.ToTable("group_members", (string)null);
+                });
+
+            modelBuilder.Entity("Racha.Domain.Settlements.Settlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<Guid>("FromUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_user_id");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid>("ToUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_settlements");
+
+                    b.HasIndex("FromUserId")
+                        .HasDatabaseName("ix_settlements_from_user_id");
+
+                    b.HasIndex("ToUserId")
+                        .HasDatabaseName("ix_settlements_to_user_id");
+
+                    b.HasIndex("GroupId", "Date")
+                        .HasDatabaseName("ix_settlements_group_id_date");
+
+                    b.ToTable("settlements", (string)null);
                 });
 
             modelBuilder.Entity("Racha.Domain.Users.User", b =>
@@ -243,6 +288,30 @@ namespace Racha.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_group_members_users_user_id");
+                });
+
+            modelBuilder.Entity("Racha.Domain.Settlements.Settlement", b =>
+                {
+                    b.HasOne("Racha.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("FromUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlements_users_from_user_id");
+
+                    b.HasOne("Racha.Domain.Groups.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlements_groups_group_id");
+
+                    b.HasOne("Racha.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("ToUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlements_users_to_user_id");
                 });
 
             modelBuilder.Entity("Racha.Domain.Expenses.Expense", b =>

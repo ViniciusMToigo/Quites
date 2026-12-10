@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Racha.Domain.Balances;
 using Racha.Domain.Expenses;
+using Racha.Domain.Settlements;
 using static Racha.Domain.Tests.TestData;
 
 namespace Racha.Domain.Tests.Balances;
@@ -68,5 +69,34 @@ public class BalanceCalculatorTests
         var balances = BalanceCalculator.Calculate([Carol, Alice, Bob], []);
 
         balances.Select(b => b.UserId).Should().Equal(Alice, Bob, Carol);
+    }
+
+    [Fact]
+    public void Calculate_Settlement_MovesMoneyFromPayerToReceiver()
+    {
+        var group = GroupWith(Alice, Bob, Carol);
+        var dinner = Expense.Create(group, "Dinner", 90m, Today, Alice); // Bob and Carol owe 30 each
+        var bobPaysAlice = Settlement.Create(group, Bob, Alice, 30m, Today);
+
+        var balances = BalanceCalculator.Calculate([Alice, Bob, Carol], [dinner], [bobPaysAlice]);
+
+        balances.Should().Equal(
+            new MemberBalance(Alice, 30m),
+            new MemberBalance(Bob, 0m),
+            new MemberBalance(Carol, -30m));
+    }
+
+    [Fact]
+    public void Calculate_PartialSettlement_LeavesTheRestOwed()
+    {
+        var group = GroupWith(Alice, Bob);
+        var dinner = Expense.Create(group, "Dinner", 100m, Today, Alice); // Bob owes 50
+        var partial = Settlement.Create(group, Bob, Alice, 20m, Today);
+
+        var balances = BalanceCalculator.Calculate([Alice, Bob], [dinner], [partial]);
+
+        balances.Should().Equal(
+            new MemberBalance(Alice, 30m),
+            new MemberBalance(Bob, -30m));
     }
 }

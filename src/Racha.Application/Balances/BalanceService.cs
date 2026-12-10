@@ -7,15 +7,17 @@ namespace Racha.Application.Balances;
 public sealed class BalanceService(
     IGroupRepository groups,
     IExpenseRepository expenses,
+    ISettlementRepository settlements,
     IUserRepository users) : IBalanceService
 {
     public async Task<GroupBalancesDto> GetAsync(Guid currentUserId, Guid groupId, CancellationToken cancellationToken)
     {
         var group = await groups.GetForMemberAsync(groupId, currentUserId, cancellationToken);
         var groupExpenses = await expenses.GetByGroupAsync(groupId, cancellationToken);
+        var groupSettlements = await settlements.GetByGroupAsync(groupId, cancellationToken);
 
         // The math lives in the domain; this service only loads data and adds names for display.
-        var balances = BalanceCalculator.Calculate(group.Members.Select(m => m.UserId), groupExpenses);
+        var balances = BalanceCalculator.Calculate(group.Members.Select(m => m.UserId), groupExpenses, groupSettlements);
         var transfers = DebtSimplifier.Simplify(balances);
 
         var people = await users.GetByIdsAsync(balances.Select(b => b.UserId), cancellationToken);

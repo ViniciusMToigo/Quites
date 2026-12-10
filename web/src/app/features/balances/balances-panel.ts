@@ -1,35 +1,74 @@
+import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { filter, switchMap } from 'rxjs';
 import { ExpensesApi } from '../../core/api/expenses-api';
+import { SettlementsApi } from '../../core/api/settlements-api';
+import { AuthService } from '../../core/auth/auth.service';
 import { errorKey } from '../../core/http/problem-details';
+import { LanguageService } from '../../core/i18n/language';
 import { MoneyPipe } from '../../core/i18n/money.pipe';
-import { MemberBalance } from '../../core/models/api.models';
+import {
+  Group,
+  MemberBalance,
+  Settlement,
+  SettlementRequest,
+  Transfer,
+} from '../../core/models/api.models';
+import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
+import { SettlementDialog, SettlementDialogData } from './settlement-dialog';
 
-/** Who is owed, who owes, and the fewest payments that settle the group (computed by the API). */
+/**
+ * Who is owed, who owes, and the fewest payments that settle the group (computed by the API).
+ * Payments made between members are recorded here and move the balances.
+ */
 @Component({
   selector: 'app-balances-panel',
-  imports: [MoneyPipe, TranslocoPipe, MatIconModule, MatButtonModule, MatProgressBarModule],
+  imports: [
+    DatePipe,
+    MoneyPipe,
+    TranslocoPipe,
+    MatIconModule,
+    MatButtonModule,
+    MatProgressBarModule,
+    MatTooltipModule,
+  ],
   templateUrl: './balances-panel.html',
   styleUrl: './balances-panel.scss',
 })
 export class BalancesPanel {
   private readonly expensesApi = inject(ExpensesApi);
+  private readonly settlementsApi = inject(SettlementsApi);
+  private readonly auth = inject(AuthService);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
+  protected readonly language = inject(LanguageService);
 
-  readonly groupId = input.required<string>();
-  /** ISO code of the group's currency, for formatting amounts. */
-  readonly currency = input.required<string>();
+  readonly group = input.required<Group>();
 
   protected readonly balances = rxResource({
-    params: () => this.groupId(),
+    params: () => this.group().id,
     stream: ({ params: groupId }) => this.expensesApi.balances(groupId),
+  });
+
+  protected readonly settlements = rxResource({
+    params: () => this.group().id,
+    stream: ({ params: groupId }) => this.settlementsApi.list(groupId),
   });
 
   protected readonly settled = computed(
     () => this.balances.hasValue() && this.balances.value().suggestedTransfers.length === 0,
+  );
+
+  private readonly memberNames = computed(
+    () => new Map(this.group().members.map((member) => [member.id, member.name])),
   );
 
   protected readonly errorKey = errorKey;
@@ -40,5 +79,81 @@ export class BalancesPanel {
 
   protected abs(amount: number): number {
     return Math.abs(amount);
+  }
+
+  protected nameOf(userId: string): string {
+    return this.memberNames().get(userId) ?? this.language.translate('expenses.formerMember');
+  }
+
+  /** From a suggested payment: everything pre-filled, usually just confirm. */
+  protected markPaid(transfer: Transfer): void {
+    this.record({
+      fromUserId: transfer.fromUserId,
+      toUserId: transfer.toUserId,
+      amount: transfer.amount,
+    });
+  }
+
+  /** Any other payment (a partial one, or between other members). Defaults to "I paid someone". */
+  protected recordPayment(): void {
+    const members = this.group().members;
+    const me = this.auth.currentUser()?.id ?? members[0].id;
+    const someoneElse = members.find((member) => member.id !== me)?.id ?? me;
+    this.record({ fromUserId: me, toUserId: someoneElse });
+  }
+
+  protected remove(settlement: Settlement): void {
+    this.dialog
+      .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
+        data: {
+          title: this.language.translate('balances.deletePaymentTitle'),
+          message: this.language.translate('balances.deletePaymentMessage'),
+        },
+      })
+      .afterClosed()
+      .pipe(
+        filter((confirmed) => confirmed === true),
+        switchMap(() => this.settlementsApi.delete(settlement.id)),
+      )
+      .subscribe({
+        next: () => this.done('balances.paymentDeleted'),
+        error: (error: unknown) => this.showError(error),
+      });
+  }
+
+  private record(prefill: Pick<SettlementDialogData, 'fromUserId' | 'toUserId' | 'amount'>): void {
+    const data: SettlementDialogData = {
+      ...prefill,
+      members: this.group().members,
+      currency: this.group().currency!,
+    };
+
+    this.dialog
+      .open<SettlementDialog, SettlementDialogData, SettlementRequest>(SettlementDialog, { data })
+      .afterClosed()
+      .pipe(
+        filter(
+          (request): request is SettlementRequest =>
+            typeof request === 'object' && request !== null,
+        ),
+        switchMap((request) => this.settlementsApi.create(this.group().id, request)),
+      )
+      .subscribe({
+        next: () => this.done('balances.paymentRecorded'),
+        error: (error: unknown) => this.showError(error),
+      });
+  }
+
+  private done(key: string): void {
+    this.balances.reload();
+    this.settlements.reload();
+    this.snackBar.open(this.language.translate(key), undefined, { duration: 3000 });
+  }
+
+  private showError(error: unknown): void {
+    this.snackBar.open(
+      this.language.translate(errorKey(error)),
+      this.language.translate('common.dismiss'),
+    );
   }
 }

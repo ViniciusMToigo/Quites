@@ -27,8 +27,8 @@ export interface GroupSummary {
   id: string;
   name: string;
   memberCount: number;
-  /** ISO 4217 code, e.g. "BRL". Every expense of the group is in this currency. */
-  currency: string;
+  /** ISO 4217 code, e.g. "BRL", or null until chosen. Every expense of the group is in this currency. */
+  currency: string | null;
 }
 
 export interface Group {
@@ -36,8 +36,11 @@ export interface Group {
   name: string;
   createdByUserId: string;
   members: User[];
-  /** ISO 4217 code, e.g. "BRL". Can only change while the group has no expenses. */
-  currency: string;
+  /**
+   * ISO 4217 code, e.g. "BRL". Null until a member chooses it; expenses and payments need it.
+   * Can only change while the group has no expenses or payments.
+   */
+  currency: string | null;
 }
 
 export interface ExpenseShare {
@@ -91,4 +94,23 @@ export interface ProblemDetails {
   status?: number;
   detail?: string;
   errors?: Record<string, string[]>;
+}
+
+/** "fromUserId paid toUserId", in the group's currency. */
+export interface Settlement {
+  id: string;
+  groupId: string;
+  fromUserId: string;
+  toUserId: string;
+  amount: number;
+  /** yyyy-MM-dd */
+  date: string;
+}
+
+export interface SettlementRequest {
+  fromUserId: string;
+  toUserId: string;
+  amount: number;
+  /** yyyy-MM-dd */
+  date: string;
 }

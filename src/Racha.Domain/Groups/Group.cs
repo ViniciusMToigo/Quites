@@ -16,19 +16,22 @@ public sealed class Group : Entity
 
     public Guid CreatedByUserId { get; private set; }
 
-    /// <summary>ISO 4217 code of the currency all the group's expenses are in.</summary>
-    public string Currency { get; private set; } = Currencies.Default;
+    /// <summary>
+    /// ISO 4217 code of the currency all the group's expenses are in. Null until the members choose it;
+    /// expenses and payments can only be added once it is set.
+    /// </summary>
+    public string? Currency { get; private set; }
 
     public IReadOnlyCollection<GroupMember> Members => _members.AsReadOnly();
 
     /// <summary>Creates a group. The creator automatically becomes its first member.</summary>
-    public static Group Create(string name, Guid createdByUserId, string currency = Currencies.Default)
+    public static Group Create(string name, Guid createdByUserId, string? currency = null)
     {
         var group = new Group
         {
             Name = Guard.RequiredText(name, MaxNameLength, "group name"),
             CreatedByUserId = Guard.RequiredId(createdByUserId, "group creator"),
-            Currency = Currencies.Required(currency),
+            Currency = currency is null ? null : Currencies.Required(currency),
         };
 
         group.AddMember(createdByUserId);
@@ -56,6 +59,12 @@ public sealed class Group : Entity
 
         _members.Add(new GroupMember(Id, userId));
     }
+
+    /// <summary>Decimal places of the group's currency. Throws if no currency was chosen yet.</summary>
+    public int CurrencyDecimalPlaces() =>
+        Currency is null
+            ? throw new DomainException("Choose the group's currency before adding expenses or payments.")
+            : Currencies.DecimalPlaces(Currency);
 
     public bool IsMember(Guid userId) =>
         _members.Exists(m => m.UserId == userId);

@@ -1,12 +1,6 @@
 import { formatNumber } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
-import {
-  AbstractControl,
-  FormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -15,6 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LanguageService } from '../../core/i18n/language';
 import { currencyDigits, currencySymbol } from '../../core/i18n/currencies';
+import { maxDecimals } from '../../shared/money-validators';
 import { Expense, ExpenseRequest, User } from '../../core/models/api.models';
 
 /** Same limit as the API. */
@@ -111,16 +106,6 @@ export class ExpenseDialog {
       paidByUserId: value.paidByUserId!,
     });
   }
-}
-
-function maxDecimals(digits: number) {
-  const factor = 10 ** digits;
-  return (control: AbstractControl<number | null>): ValidationErrors | null => {
-    const value = control.value;
-    return value === null || Math.round(value * factor) / factor === value
-      ? null
-      : { decimals: true };
-  };
 }
 
 /** Today's date in the user's time zone, as the API expects it (yyyy-MM-dd). */

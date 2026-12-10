@@ -53,7 +53,7 @@ describe('GroupsPage', () => {
     element.querySelector<HTMLButtonElement>('.create-form button[type=submit]')!.click();
 
     const request = httpTesting.expectOne({ method: 'POST', url: groupsUrl });
-    expect(request.request.body).toEqual({ name: 'Beach house', currency: 'BRL' });
+    expect(request.request.body).toEqual({ name: 'Beach house' });
     request.flush({ ...TRIP, id: 'new-id', name: 'Beach house' });
     await fixture.whenStable();
 

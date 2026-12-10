@@ -4,6 +4,7 @@ using Racha.Application.Auth;
 using Racha.Application.Balances;
 using Racha.Application.Expenses;
 using Racha.Application.Groups;
+using Racha.Application.Settlements;
 
 namespace Racha.Application;
 
@@ -18,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<IGroupService, GroupService>();
         services.AddScoped<IExpenseService, ExpenseService>();
         services.AddScoped<IBalanceService, BalanceService>();
+        services.AddScoped<ISettlementService, SettlementService>();
 
         return services;
     }

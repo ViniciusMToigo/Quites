@@ -8,6 +8,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { filter, switchMap } from 'rxjs';
@@ -33,6 +34,7 @@ import { MembersPanel } from './members-panel';
     MatIconModule,
     MatMenuModule,
     MatProgressBarModule,
+    MatTooltipModule,
     TranslocoPipe,
     ExpensesPanel,
     BalancesPanel,

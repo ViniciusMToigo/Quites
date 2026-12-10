@@ -4,6 +4,7 @@ using Racha.Application.Abstractions.Persistence;
 using Racha.Application.Common.Exceptions;
 using Racha.Domain.Expenses;
 using Racha.Domain.Groups;
+using Racha.Domain.Settlements;
 using Racha.Domain.Users;
 
 namespace Racha.Infrastructure.Persistence;
@@ -19,6 +20,8 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options, Tim
     public DbSet<Group> Groups => Set<Group>();
 
     public DbSet<Expense> Expenses => Set<Expense>();
+
+    public DbSet<Settlement> Settlements => Set<Settlement>();
 
     /// <summary>
     /// Saves all tracked changes in a single transaction. A unique-key violation

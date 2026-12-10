@@ -33,7 +33,7 @@ public abstract class DatabaseTest(PostgresFixture fixture)
 
     protected async Task<Group> SaveGroupAsync(User creator, params User[] others)
     {
-        var group = Group.Create("Test group", creator.Id);
+        var group = Group.Create("Test group", creator.Id, "BRL");
         foreach (var user in others)
         {
             group.AddMember(user.Id);

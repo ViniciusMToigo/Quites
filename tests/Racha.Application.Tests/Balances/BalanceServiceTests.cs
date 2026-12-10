@@ -5,6 +5,7 @@ using Racha.Application.Balances;
 using Racha.Application.Common.Exceptions;
 using Racha.Domain.Expenses;
 using Racha.Domain.Groups;
+using Racha.Domain.Settlements;
 using static Racha.Application.Tests.TestData;
 
 namespace Racha.Application.Tests.Balances;
@@ -13,6 +14,7 @@ public class BalanceServiceTests
 {
     private readonly IGroupRepository _groups = Substitute.For<IGroupRepository>();
     private readonly IExpenseRepository _expenses = Substitute.For<IExpenseRepository>();
+    private readonly ISettlementRepository _settlements = Substitute.For<ISettlementRepository>();
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly BalanceService _sut;
     private readonly Group _group;
@@ -22,7 +24,7 @@ public class BalanceServiceTests
         _group = GroupOf(Alice, Bob, Carol);
         _groups.GetByIdAsync(_group.Id, Ct).Returns(_group);
         _users.ResolvesKnownUsers();
-        _sut = new BalanceService(_groups, _expenses, _users);
+        _sut = new BalanceService(_groups, _expenses, _settlements, _users);
     }
 
     [Fact]
@@ -64,5 +66,20 @@ public class BalanceServiceTests
         var act = () => _sut.GetAsync(Dave.Id, _group.Id, Ct);
 
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task GetAsync_CountsRecordedPayments()
+    {
+        var dinner = Expense.Create(_group, "Dinner", 90m, Today, Alice.Id);
+        _expenses.GetByGroupAsync(_group.Id, Ct).Returns(new[] { dinner });
+        _settlements.GetByGroupAsync(_group.Id, Ct)
+            .Returns(new[] { Settlement.Create(_group, Bob.Id, Alice.Id, 30m, Today) });
+
+        var result = await _sut.GetAsync(Alice.Id, _group.Id, Ct);
+
+        result.Balances.Single(b => b.UserId == Bob.Id).Amount.Should().Be(0m);
+        result.SuggestedTransfers.Should().ContainSingle()
+            .Which.Should().BeEquivalentTo(new TransferDto(Carol.Id, "Carol", Alice.Id, "Alice", 30m));
     }
 }

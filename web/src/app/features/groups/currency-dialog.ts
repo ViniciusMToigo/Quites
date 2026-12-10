@@ -5,11 +5,12 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { currencyOptions } from '../../core/i18n/currencies';
+import { DEFAULT_CURRENCY, currencyOptions } from '../../core/i18n/currencies';
 import { LanguageService } from '../../core/i18n/language';
 
 export interface CurrencyDialogData {
-  currency: string;
+  /** The current currency, or null if none was chosen yet. */
+  currency: string | null;
 }
 
 /** Picks a group's currency. Closes with the chosen ISO code, or nothing if cancelled. */
@@ -26,7 +27,7 @@ export interface CurrencyDialogData {
   template: `
     <h2 mat-dialog-title>{{ 'group.currencyTitle' | transloco }}</h2>
     <mat-dialog-content>
-      <mat-form-field class="full-width">
+      <mat-form-field class="full-width" subscriptSizing="dynamic">
         <mat-label>{{ 'groups.currencyLabel' | transloco }}</mat-label>
         <mat-select [formControl]="currency">
           @for (option of options(); track option.code) {
@@ -54,7 +55,7 @@ export class CurrencyDialog {
   private readonly dialogRef = inject(MatDialogRef<CurrencyDialog, string>);
   private readonly language = inject(LanguageService);
   protected readonly currency = new FormControl(
-    inject<CurrencyDialogData>(MAT_DIALOG_DATA).currency,
+    inject<CurrencyDialogData>(MAT_DIALOG_DATA).currency ?? DEFAULT_CURRENCY,
     {
       nonNullable: true,
     },

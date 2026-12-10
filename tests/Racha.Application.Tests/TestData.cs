@@ -21,7 +21,7 @@ internal static class TestData
     /// <summary>A fresh group (groups are mutable, so each test builds its own).</summary>
     public static Group GroupOf(User creator, params User[] others)
     {
-        var group = Group.Create("Trip to Floripa", creator.Id);
+        var group = Group.Create("Trip to Floripa", creator.Id, "BRL");
         foreach (var user in others)
         {
             group.AddMember(user.Id);

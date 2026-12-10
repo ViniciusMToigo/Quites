@@ -1,13 +1,27 @@
-<div class="toolbar">
-  <div class="total">
-    <span class="label">{{ 'expenses.total' | transloco }}</span>
-    <span class="value">{{ total() | money: group().currency }}</span>
+@if (!group().currency) {
+  <div class="currency-needed" role="status">
+    <mat-icon aria-hidden="true">currency_exchange</mat-icon>
+    <p>
+      {{ (isCreator() ? 'expenses.needsCurrency' : 'expenses.needsCurrencyMember') | transloco }}
+    </p>
+    @if (isCreator()) {
+      <button mat-flat-button type="button" (click)="chooseCurrency.emit()">
+        {{ 'group.chooseCurrency' | transloco }}
+      </button>
+    }
   </div>
-  <button mat-flat-button type="button" (click)="add()">
-    <mat-icon>add</mat-icon>
-    {{ 'expenses.add' | transloco }}
-  </button>
-</div>
+} @else {
+  <div class="toolbar">
+    <div class="total">
+      <span class="label">{{ 'expenses.total' | transloco }}</span>
+      <span class="value">{{ total() | money: group().currency }}</span>
+    </div>
+    <button mat-flat-button type="button" (click)="add()">
+      <mat-icon>add</mat-icon>
+      {{ 'expenses.add' | transloco }}
+    </button>
+  </div>
+}
 
 @if (expenses.isLoading() && !expenses.hasValue()) {
   <mat-progress-bar mode="indeterminate" [attr.aria-label]="'expenses.loading' | transloco" />
@@ -17,12 +31,12 @@
     {{ 'common.tryAgain' | transloco }}
   </button>
 } @else if (expenses.hasValue()) {
-  @if (expenses.value().length === 0) {
+  @if (expenses.value().length === 0 && group().currency) {
     <div class="state-message">
       <mat-icon aria-hidden="true">receipt_long</mat-icon>
       <p>{{ 'expenses.empty' | transloco }}</p>
     </div>
-  } @else {
+  } @else if (expenses.value().length > 0) {
     <ul class="expense-list">
       @for (expense of expenses.value(); track expense.id) {
         <li class="expense">

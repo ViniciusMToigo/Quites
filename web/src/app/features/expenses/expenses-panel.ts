@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -41,6 +41,12 @@ export class ExpensesPanel {
   protected readonly language = inject(LanguageService);
 
   readonly group = input.required<Group>();
+  /** Asks the page to open the currency picker (expenses need the group's currency first). */
+  readonly chooseCurrency = output<void>();
+
+  protected readonly isCreator = computed(
+    () => this.group().createdByUserId === this.auth.currentUser()?.id,
+  );
 
   protected readonly expenses = rxResource({
     params: () => this.group().id,
@@ -71,6 +77,9 @@ export class ExpensesPanel {
   }
 
   protected add(): void {
+    if (!this.group().currency) {
+      return;
+    }
     this.openDialog(
       undefined,
       (request) => this.expensesApi.create(this.group().id, request),
@@ -114,7 +123,7 @@ export class ExpensesPanel {
   ): void {
     const data: ExpenseDialogData = {
       members: this.group().members,
-      currency: this.group().currency,
+      currency: this.group().currency!,
       expense,
       defaultPayerId: this.auth.currentUser()?.id ?? this.group().members[0].id,
     };

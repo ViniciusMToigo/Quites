@@ -166,4 +166,14 @@ public class ExpenseTests
 
         act.Should().Throw<DomainException>().WithMessage("*whole number*");
     }
+
+    [Fact]
+    public void Create_InGroupWithoutCurrency_Throws()
+    {
+        var group = Group.Create("House", Alice);
+
+        var act = () => Expense.Create(group, "Rent", 100m, Today, Alice);
+
+        act.Should().Throw<DomainException>().WithMessage("*currency*");
+    }
 }

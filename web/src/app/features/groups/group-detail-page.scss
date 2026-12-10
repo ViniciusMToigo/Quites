@@ -40,3 +40,28 @@
     height: 40px;
   }
 }
+
+// The group's currency, next to the member count. The creator can click it to change it.
+.currency {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 2px 0 8px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 8px;
+  background: none;
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-label-large);
+  cursor: pointer;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+.currency.missing {
+  border-color: var(--mat-sys-primary);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}

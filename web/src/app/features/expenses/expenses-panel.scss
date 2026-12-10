@@ -114,3 +114,22 @@
     height: 40px;
   }
 }
+
+// Shown instead of "Add expense" until the group has a currency.
+.currency-needed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+
+  p {
+    flex: 1;
+    min-width: 200px;
+    margin: 0;
+  }
+}

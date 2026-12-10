@@ -11,6 +11,7 @@ public sealed class GroupService(
     IGroupRepository groups,
     IUserRepository users,
     IExpenseRepository expenses,
+    ISettlementRepository settlements,
     IUnitOfWork unitOfWork,
     IValidator<CreateGroupRequest> createValidator,
     IValidator<UpdateGroupRequest> updateValidator,
@@ -48,14 +49,20 @@ public sealed class GroupService(
 
         var group = await GetForCreatorAsync(groupId, currentUserId, cancellationToken);
 
-        var currency = request.Currency.Trim().ToUpperInvariant();
-        if (currency != group.Currency && await expenses.AnyInGroupAsync(group.Id, cancellationToken))
+        var currency = request.Currency?.Trim().ToUpperInvariant();
+        if (currency is not null
+            && currency != group.Currency
+            && (await expenses.AnyInGroupAsync(group.Id, cancellationToken)
+                || await settlements.AnyInGroupAsync(group.Id, cancellationToken)))
         {
-            throw new ConflictException("The currency can only change while the group has no expenses.");
+            throw new ConflictException("The currency can only change while the group has no expenses or payments.");
         }
 
         group.Rename(request.Name);
-        group.ChangeCurrency(currency);
+        if (currency is not null)
+        {
+            group.ChangeCurrency(currency);
+        }
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await ToDtoAsync(group, cancellationToken);

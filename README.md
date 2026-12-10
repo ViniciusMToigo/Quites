@@ -43,10 +43,11 @@ It was built as a technical exercise: a .NET 8 backend following **Clean Archite
 **Acceptance criteria**
 
 1. I can create an account, log in, and only see the groups I belong to.
-2. I can create a group in a currency of my choice (real, dollar, euro, yen…) and add other registered users to it by e-mail.
+2. I can create a group, choose its currency (real, dollar, euro, yen…) and add other registered users to it by e-mail. Expenses can only be added once the currency is chosen.
 3. I can create, list, edit and delete the group's expenses (description, amount, date, who paid).
 4. Each expense is split equally among the members. Leftover cents (or whole units, in a currency without cents such as the yen) are distributed deterministically, so the shares always add up to the exact amount.
 5. I can see each member's balance and a short list of suggested payments that settles the group.
+6. When someone pays someone back (all of it or part), I can record the payment and the balances update. A payment recorded by mistake can be deleted.
 
 ---
 
@@ -386,9 +387,9 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 | Method | Route | Success | Notes |
 |---|---|---|---|
 | GET | `/api/groups` | 200 | groups the user belongs to |
-| POST | `/api/groups` | 201 + `Location` | `{ name, currency }`; the creator becomes the first member |
+| POST | `/api/groups` | 201 + `Location` | `{ name, currency? }`; the creator becomes the first member. Without a currency, expenses and payments are rejected (400) until one is set |
 | GET | `/api/groups/{groupId}` | 200 | members only, otherwise 404 |
-| PUT | `/api/groups/{groupId}` | 200 | rename or change currency, **creator only** (403 for other members); the currency only while there are no expenses (409) |
+| PUT | `/api/groups/{groupId}` | 200 | `{ name, currency? }`: rename or set the currency, **creator only** (403 for other members); the currency only changes while there are no expenses or payments (409) |
 | DELETE | `/api/groups/{groupId}` | 204 | **creator only**, deletes its expenses too |
 | POST | `/api/groups/{groupId}/members` | 200 | add a registered user by e-mail |
 | GET | `/api/groups/{groupId}/expenses` | 200 | newest first |
@@ -396,7 +397,11 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 | GET | `/api/expenses/{expenseId}` | 200 | |
 | PUT | `/api/expenses/{expenseId}` | 200 | re-splits among current members |
 | DELETE | `/api/expenses/{expenseId}` | 204 | |
-| GET | `/api/groups/{groupId}/balances` | 200 | balances and suggested transfers |
+| GET | `/api/groups/{groupId}/balances` | 200 | balances (expenses and recorded payments) and suggested transfers |
+| GET | `/api/groups/{groupId}/settlements` | 200 | payments between members, newest first |
+| POST | `/api/groups/{groupId}/settlements` | 201 + `Location` | `{ fromUserId, toUserId, amount, date }`: both must be members |
+| GET | `/api/settlements/{settlementId}` | 200 | |
+| DELETE | `/api/settlements/{settlementId}` | 204 | any member, to undo a mistake |
 
 **Why 404 and not 403 for non-members?** Answering "forbidden" would confirm that the group exists. Outsiders get 404 for any id. 403 is only returned to members who can see the group but may not perform the action.
 
@@ -405,19 +410,19 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 ## Tests
 
 ```bash
-dotnet test                       # backend: 224 tests (Docker must be running)
-cd web && npm test                # frontend: 60 tests (watch mode)
+dotnet test                       # backend: 256 tests (Docker must be running)
+cd web && npm test                # frontend: 66 tests (watch mode)
 cd web && npm run test:ci         # frontend, single run
 ```
 
 | Project | Kind | What it covers |
 |---|---|---|
-| `Racha.Domain.Tests` (80) | unit | splitting to the cent, balances, debt simplification, entity invariants |
-| `Racha.Application.Tests` (77) | unit, NSubstitute fakes | use cases, authorization rules, validators |
-| `Racha.Infrastructure.Tests` (35) | integration, **real PostgreSQL via Testcontainers** | mappings, repositories, cascades, unique e-mail, demo seed and reset; PBKDF2 and JWT unit tests |
+| `Racha.Domain.Tests` (91) | unit | splitting to the cent, balances, debt simplification, entity invariants |
+| `Racha.Application.Tests` (92) | unit, NSubstitute fakes | use cases, authorization rules, validators |
+| `Racha.Infrastructure.Tests` (37) | integration, **real PostgreSQL via Testcontainers** | mappings, repositories, cascades, unique e-mail, demo seed and reset; PBKDF2 and JWT unit tests |
 | `Racha.Auth.Api.Tests` (11) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | status codes, ProblemDetails, tokens, login rate limit |
-| `Racha.Api.Tests` (21) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, production startup |
-| `web` (60) | unit, Vitest | auth service, session storage, interceptor, guards, API clients, i18n, pages and dialogs |
+| `Racha.Api.Tests` (25) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, production startup |
+| `web` (66) | unit, Vitest | auth service, session storage, interceptor, guards, API clients, i18n, pages and dialogs |
 
 **TDD.** Every backend layer was written test-first. The git history shows each step as a `test:` commit (failing tests and stubs) followed by a `feat:` commit (implementation).
 
@@ -448,7 +453,7 @@ cd web && npm run test:ci         # frontend, single run
 ## What I would improve next
 
 - Mobile: the iOS build, and a release build without the development-only cleartext settings.
-- Custom splits (by amount or percentage) and recording settlements ("Bob paid Alice R$ 30").
+- Custom splits (by amount or percentage).
 - Refresh tokens and RS256 keys.
 - Pagination on the expense list.
 - Error codes in the API responses, so the app no longer has to infer the message from the HTTP status.

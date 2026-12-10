@@ -1,15 +1,31 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ALICE, BOB, TEST_CONFIG } from '../../../testing/test-config';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
+import { ALICE, BOB, TEST_CONFIG, TRIP } from '../../../testing/test-config';
 import { APP_CONFIG } from '../../core/config/app-config';
-import { GroupBalances } from '../../core/models/api.models';
+import { GroupBalances, Settlement } from '../../core/models/api.models';
 import { BalancesPanel } from './balances-panel';
+import { SettlementDialogData } from './settlement-dialog';
 
 describe('BalancesPanel', () => {
   let httpTesting: HttpTestingController;
+  const balancesUrl = `${TEST_CONFIG.apiUrl}/groups/${TRIP.id}/balances`;
+  const settlementsUrl = `${TEST_CONFIG.apiUrl}/groups/${TRIP.id}/settlements`;
 
-  async function renderWith(balances: GroupBalances) {
+  const bobOwesAlice: GroupBalances = {
+    groupId: TRIP.id,
+    balances: [
+      { userId: ALICE.id, name: 'Alice', amount: 30 },
+      { userId: BOB.id, name: 'Bob', amount: -30 },
+    ],
+    suggestedTransfers: [
+      { fromUserId: BOB.id, fromName: 'Bob', toUserId: ALICE.id, toName: 'Alice', amount: 30 },
+    ],
+  };
+
+  async function renderWith(balances: GroupBalances, settlements: Settlement[] = []) {
     TestBed.configureTestingModule({
       imports: [BalancesPanel],
       providers: [
@@ -21,28 +37,19 @@ describe('BalancesPanel', () => {
     httpTesting = TestBed.inject(HttpTestingController);
 
     const fixture = TestBed.createComponent(BalancesPanel);
-    fixture.componentRef.setInput('groupId', 'trip-id');
-    fixture.componentRef.setInput('currency', 'BRL');
-    TestBed.tick(); // lets the resource start its request
+    fixture.componentRef.setInput('group', TRIP);
+    TestBed.tick(); // lets the resources start their requests
 
-    httpTesting.expectOne(`${TEST_CONFIG.apiUrl}/groups/trip-id/balances`).flush(balances);
+    httpTesting.expectOne(balancesUrl).flush(balances);
+    httpTesting.expectOne(settlementsUrl).flush(settlements);
     await fixture.whenStable();
-    return fixture.nativeElement as HTMLElement;
+    return { fixture, element: fixture.nativeElement as HTMLElement };
   }
 
   afterEach(() => httpTesting.verify());
 
   it('shows who pays whom and each balance', async () => {
-    const element = await renderWith({
-      groupId: 'trip-id',
-      balances: [
-        { userId: ALICE.id, name: 'Alice', amount: 30 },
-        { userId: BOB.id, name: 'Bob', amount: -30 },
-      ],
-      suggestedTransfers: [
-        { fromUserId: BOB.id, fromName: 'Bob', toUserId: ALICE.id, toName: 'Alice', amount: 30 },
-      ],
-    });
+    const { element } = await renderWith(bobOwesAlice);
 
     const transfer = element.querySelector('.transfer')!.textContent!.replace(/\s+/g, ' ');
     expect(transfer).toContain('Bob');
@@ -56,13 +63,62 @@ describe('BalancesPanel', () => {
   });
 
   it('says everyone is settled when there is nothing to pay', async () => {
-    const element = await renderWith({
-      groupId: 'trip-id',
+    const { element } = await renderWith({
+      groupId: TRIP.id,
       balances: [{ userId: ALICE.id, name: 'Alice', amount: 0 }],
       suggestedTransfers: [],
     });
 
     expect(element.textContent).toContain('Everyone is settled up.');
     expect(element.querySelector('.balance')!.textContent).toContain('settled');
+  });
+
+  it('records a suggested payment pre-filled, then refreshes the balances', async () => {
+    const { fixture, element } = await renderWith(bobOwesAlice);
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () =>
+        of({ fromUserId: BOB.id, toUserId: ALICE.id, amount: 30, date: '2026-11-04' }),
+    } as never);
+
+    element.querySelector<HTMLButtonElement>('.mark-paid')!.click();
+
+    const data = open.mock.calls[0][1]!.data as SettlementDialogData;
+    expect(data).toMatchObject({
+      fromUserId: BOB.id,
+      toUserId: ALICE.id,
+      amount: 30,
+      currency: 'BRL',
+    });
+    const request = httpTesting.expectOne({ method: 'POST', url: settlementsUrl });
+    expect(request.request.body).toEqual({
+      fromUserId: BOB.id,
+      toUserId: ALICE.id,
+      amount: 30,
+      date: '2026-11-04',
+    });
+    request.flush({ id: 's1', groupId: TRIP.id, ...request.request.body });
+    TestBed.tick(); // the resources reload
+
+    httpTesting.expectOne(balancesUrl).flush({ ...bobOwesAlice, suggestedTransfers: [] });
+    httpTesting.expectOne(settlementsUrl).flush([]);
+    await fixture.whenStable();
+    expect(element.textContent).toContain('Everyone is settled up.');
+  });
+
+  it('lists the payments already made', async () => {
+    const { element } = await renderWith(bobOwesAlice, [
+      {
+        id: 's1',
+        groupId: TRIP.id,
+        fromUserId: BOB.id,
+        toUserId: ALICE.id,
+        amount: 10,
+        date: '2026-11-04',
+      },
+    ]);
+
+    const payment = element.querySelector('.payment')!.textContent!.replace(/\s+/g, ' ');
+    expect(payment).toContain('Bob paid Alice');
+    expect(payment).toContain('R$10.00');
   });
 });

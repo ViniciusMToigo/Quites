@@ -1,6 +1,6 @@
 import { formatCurrency } from '@angular/common';
 import { Pipe, PipeTransform, inject } from '@angular/core';
-import { currencySymbol } from './currencies';
+import { DEFAULT_CURRENCY, currencySymbol } from './currencies';
 import { LanguageService } from './language';
 
 /**
@@ -11,8 +11,10 @@ import { LanguageService } from './language';
 export class MoneyPipe implements PipeTransform {
   private readonly language = inject(LanguageService);
 
-  transform(amount: number, currency: string): string {
+  transform(amount: number, currency: string | null | undefined): string {
     const locale = this.language.locale();
+    // An API older than currencies doesn't send one: show reais, as everything was then.
+    currency ||= DEFAULT_CURRENCY;
     return formatCurrency(amount, locale, currencySymbol(currency, locale), currency);
   }
 }

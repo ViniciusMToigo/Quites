@@ -7,7 +7,15 @@
   </button>
 } @else if (balances.hasValue()) {
   <section>
-    <h2>{{ 'balances.suggested' | transloco }}</h2>
+    <div class="section-header">
+      <h2>{{ 'balances.suggested' | transloco }}</h2>
+      @if (group().currency) {
+        <button mat-stroked-button type="button" class="record" (click)="recordPayment()">
+          <mat-icon>payments</mat-icon>
+          {{ 'balances.recordPayment' | transloco }}
+        </button>
+      }
+    </div>
     @if (settled()) {
       <p class="settled-message">
         <mat-icon aria-hidden="true">check_circle</mat-icon>
@@ -23,7 +31,11 @@
               <span class="visually-hidden">{{ 'balances.pays' | transloco }}</span>
             </span>
             <span class="person">{{ transfer.toName }}</span>
-            <span class="amount">{{ transfer.amount | money: currency() }}</span>
+            <span class="amount">{{ transfer.amount | money: group().currency }}</span>
+            <button mat-button type="button" class="mark-paid" (click)="markPaid(transfer)">
+              <mat-icon>check</mat-icon>
+              {{ 'balances.markPaid' | transloco }}
+            </button>
           </li>
         }
       </ul>
@@ -40,12 +52,14 @@
             @switch (status(balance)) {
               @case ('owed') {
                 {{
-                  'balances.getsBack' | transloco: { amount: (balance.amount | money: currency()) }
+                  'balances.getsBack'
+                    | transloco: { amount: (balance.amount | money: group().currency) }
                 }}
               }
               @case ('owes') {
                 {{
-                  'balances.owes' | transloco: { amount: (abs(balance.amount) | money: currency()) }
+                  'balances.owes'
+                    | transloco: { amount: (abs(balance.amount) | money: group().currency) }
                 }}
               }
               @default {
@@ -57,4 +71,37 @@
       }
     </ul>
   </section>
+
+  @if (settlements.hasValue() && settlements.value().length > 0) {
+    <section>
+      <h2>{{ 'balances.payments' | transloco }}</h2>
+      <ul class="payments">
+        @for (payment of settlements.value(); track payment.id) {
+          <li class="payment">
+            <div class="info">
+              <span class="person">
+                {{
+                  'balances.paymentLine'
+                    | transloco: { from: nameOf(payment.fromUserId), to: nameOf(payment.toUserId) }
+                }}
+              </span>
+              <span class="meta">
+                {{ payment.date | date: 'mediumDate' : undefined : language.locale() }}
+              </span>
+            </div>
+            <span class="amount">{{ payment.amount | money: group().currency }}</span>
+            <button
+              mat-icon-button
+              type="button"
+              (click)="remove(payment)"
+              [matTooltip]="'balances.deletePayment' | transloco"
+              [attr.aria-label]="'balances.deletePayment' | transloco"
+            >
+              <mat-icon>delete</mat-icon>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
 }
