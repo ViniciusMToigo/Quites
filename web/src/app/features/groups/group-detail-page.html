@@ -20,9 +20,12 @@
   }
 
   <header class="page-header">
-    <div class="title-row">
+    <div>
       <h1>{{ current.name }}</h1>
-      <!-- The members, opened in a dialog: a pill, so it reads as something to tap. -->
+    </div>
+
+    <div class="header-actions">
+      <!-- The members, opened in a dialog: a pill beside the menu, so it reads as something to tap. -->
       <button mat-stroked-button type="button" class="members-link" (click)="openMembers()">
         <mat-icon>group</mat-icon>
         <span class="count">{{
@@ -31,9 +34,6 @@
             : ('common.manyMembers' | transloco: { count: current.members.length })
         }}</span>
       </button>
-    </div>
-
-    <div class="header-actions">
       <!-- Everyone sees the summary and the export; only the manager the rest. -->
       <button
         mat-icon-button

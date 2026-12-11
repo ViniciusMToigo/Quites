@@ -22,19 +22,11 @@
   flex-shrink: 0;
 }
 
-/* The name and the members pill share a line; the pill drops below only when the name is long. */
-.title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  min-width: 0;
-}
-
 .members-link {
   --mat-button-outlined-container-height: 32px;
   --mat-button-outlined-horizontal-padding: 12px;
   color: var(--mat-sys-primary);
+  margin-right: 4px;
 }
 
 .state-message {
