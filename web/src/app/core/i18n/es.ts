@@ -422,4 +422,10 @@ export const es: Translation = {
     updateReady: 'Hay una nueva versión de Quites lista.',
     update: 'Actualizar',
   },
+  legal: {
+    back: 'Volver',
+    privacy: 'Política de privacidad',
+    updated: 'Actualizado el {{ date }}',
+    goDelete: 'Ir a Ajustes para eliminarla',
+  },
 };

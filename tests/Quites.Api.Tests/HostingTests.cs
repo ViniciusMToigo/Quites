@@ -21,6 +21,21 @@ public class HostingTests(QuitesApiFactory factory)
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    [Theory]
+    [InlineData("https://localhost")] // the Android app built for Google Play
+    [InlineData("http://localhost")] // the Android app in development
+    [InlineData("https://quites-web.onrender.com")]
+    public async Task Cors_AllowsTheAppsOwnOrigins(string origin)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Options, "/api/groups");
+        request.Headers.Add("Origin", origin);
+        request.Headers.Add("Access-Control-Request-Method", "GET");
+
+        var response = await factory.CreateClient().SendAsync(request);
+
+        response.Headers.GetValues("Access-Control-Allow-Origin").Should().ContainSingle(origin);
+    }
+
     [Fact]
     public async Task Production_WithMigrateOnStartup_MigratesTheDatabase()
     {

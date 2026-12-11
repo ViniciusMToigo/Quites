@@ -1,3 +1,9 @@
+// Capacitor plugins build with Java 21 (Kotlin `jvmToolchain(21)`). If no JDK 21 is installed, Gradle
+// downloads one by itself (foojay resolver) instead of failing with "Cannot find a Java installation".
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
 include ':app'
 
 apply from: 'capacitor.settings.gradle'

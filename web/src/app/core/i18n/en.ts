@@ -423,6 +423,12 @@ export const en = {
     updateReady: 'A new version of Quites is ready.',
     update: 'Update',
   },
+  legal: {
+    back: 'Back',
+    privacy: 'Privacy policy',
+    updated: 'Last updated {{ date }}',
+    goDelete: 'Go to Settings to delete it',
+  },
 };
 
 type Texts<T> = { [K in keyof T]: T[K] extends string ? string : Texts<T[K]> };

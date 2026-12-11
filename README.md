@@ -253,6 +253,40 @@ To run the API images locally: `docker build -f src/Quites.Api/Dockerfile .` (sa
 
 ---
 
+## Publishing on Google Play
+
+The Android app is the same Angular build packaged by Capacitor (`web/android`). The store listing (texts, icon, feature graphic, screenshots, Data safety answers) is in [`docs/play-store`](docs/play-store/README.md); the privacy policy and account deletion pages the listing links to are part of the web app (`/privacy`, `/delete-account`).
+
+1. **Upload key** (once; keep the file and passwords safe, they sign every update). With the JDK that comes with Android Studio:
+
+   ```bash
+   keytool -genkeypair -v -keystore web/android/quites-upload.jks -alias quites -keyalg RSA -keysize 2048 -validity 10000
+   ```
+
+   Then create `web/android/keystore.properties` (ignored by git, like the `.jks`):
+
+   ```properties
+   storeFile=../quites-upload.jks
+   storePassword=...
+   keyAlias=quites
+   keyPassword=...
+   ```
+
+2. **Build the bundle** (the version code must go up with every upload):
+
+   ```bash
+   cd web
+   npm run android:release -- 1 1.0.0
+   ```
+
+   It builds the web app, syncs it into Android in *release* mode (served from `https://localhost`, no plain HTTP; the APIs allow that origin) and writes `web/android/app/build/outputs/bundle/release/app-release.aab`.
+
+3. In Play Console, upload the `.aab` to a track and let **Play App Signing** manage the app signing key (the upload key above only proves the upload is yours).
+
+Personal developer accounts must run a closed test with at least 12 testers for 14 days before releasing to production.
+
+The Capacitor plugins build with Java 21; if it isn't installed, Gradle downloads it (foojay toolchain resolver in `web/android/settings.gradle`).
+
 ## Demo
 
 Click **"Try the demo"** on the login page: no account or password needed. The API creates a **private copy** of the demo data for that visitor and logs in as its Alice:
@@ -462,8 +496,8 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 ## Tests
 
 ```bash
-dotnet test                       # backend: 456 tests (Docker must be running)
-cd web && npm test                # frontend: 175 tests (watch mode)
+dotnet test                       # backend: 459 tests (Docker must be running)
+cd web && npm test                # frontend: 177 tests (watch mode)
 cd web && npm run test:ci         # frontend, single run
 ```
 
@@ -473,8 +507,8 @@ cd web && npm run test:ci         # frontend, single run
 | `Quites.Application.Tests` (195) | unit, NSubstitute fakes | use cases, authorization rules (who manages, leaving with a zero balance), e-mail codes (expiry, attempts, cooldown), account deletion, invites, receipts, photos, Pix keys shown only to whoever pays, refresh token rotation, validators |
 | `Quites.Infrastructure.Tests` (39) | integration, **real PostgreSQL via Testcontainers** | mappings, repositories, cascades, unique e-mail, demo copies (create, delete, clean up, shared pictures); PBKDF2, JWT and Brevo sender unit tests |
 | `Quites.Auth.Api.Tests` (21) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | status codes, ProblemDetails, tokens, e-mail confirmation and password reset (with a fake e-mail sender), refresh and logout, login rate limit |
-| `Quites.Api.Tests` (37) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, invite links, receipt and photo upload and download, production startup |
-| `web` (175) | unit, Vitest | auth service, session storage, interceptor (token renewal), guards, API clients, i18n, theme, split preview, categories, CSV export, Pix keys and payment code (checked against the Central Bank's example), pages and dialogs |
+| `Quites.Api.Tests` (40) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, invite links, receipt and photo upload and download, production startup |
+| `web` (177) | unit, Vitest | auth service, session storage, interceptor (token renewal), guards, API clients, i18n, theme, split preview, categories, CSV export, Pix keys and payment code (checked against the Central Bank's example), pages and dialogs |
 
 **TDD.** Every backend layer was written test-first. The git history shows each step as a `test:` commit (failing tests and stubs) followed by a `feat:` commit (implementation).
 

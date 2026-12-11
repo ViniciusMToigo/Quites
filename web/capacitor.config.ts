@@ -3,19 +3,26 @@ import type { CapacitorConfig } from '@capacitor/cli';
 /**
  * Capacitor packages the Angular build (webDir) as a native Android and iOS app.
  *
- * DEVELOPMENT SETTINGS: the deployed APIs use HTTPS, but the local ones (cap:android:local,
- * live reload) run on plain HTTP on the developer's machine. On Android, the app is served from
- * http://localhost (androidScheme) and cleartext traffic is allowed, so the Web View can call
- * http://10.0.2.2:5080. A store release build would remove both settings.
+ * Two kinds of build:
+ * - Store release (`npm run android:release`, which sets QUITES_RELEASE=1): the app is served from
+ *   https://localhost and plain HTTP is not allowed, as Google Play expects. The APIs allow that origin
+ *   (Cors:AllowedOrigins).
+ * - Development (the other cap:* scripts): the local APIs run on plain HTTP on the developer's machine,
+ *   so the app is served from http://localhost and cleartext traffic is allowed, letting the Web View
+ *   call http://10.0.2.2:5080.
  */
+const release = process.env['QUITES_RELEASE'] === '1';
+
 const config: CapacitorConfig = {
   appId: 'dev.quites.app',
   appName: 'Quites',
   webDir: 'dist/web/browser',
-  server: {
-    androidScheme: 'http',
-    cleartext: true,
-  },
+  server: release
+    ? { androidScheme: 'https' }
+    : {
+        androidScheme: 'http',
+        cleartext: true,
+      },
   plugins: {
     // The web app hides the launch screen when the opening animation starts
     // (src/app/core/opening/opening-animation.ts), so there is no blank screen while it loads.

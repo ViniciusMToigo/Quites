@@ -7,14 +7,27 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Signing for Google Play: android/keystore.properties (never committed) holds
+//   storeFile=../quites-upload.jks  storePassword=...  keyAlias=quites  keyPassword=...
+// The same values can come from environment variables (QUITES_KEYSTORE_FILE, ..._PASSWORD,
+// QUITES_KEY_ALIAS, QUITES_KEY_PASSWORD), e.g. in CI.
+def keystoreProperties = new Properties()
+def keystoreFile = rootProject.file('keystore.properties')
+if (keystoreFile.exists()) {
+    keystoreFile.withInputStream { keystoreProperties.load(it) }
+}
+def signingValue = { String key, String env -> keystoreProperties.getProperty(key) ?: System.getenv(env) }
+def releaseStoreFile = signingValue('storeFile', 'QUITES_KEYSTORE_FILE')
+
 android {
     namespace = "dev.quites.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "dev.quites.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Each upload to Google Play needs a higher versionCode: npm run android:release -- <code> <name>
+        versionCode((project.findProperty('versionCode') ?: '1') as int)
+        versionName((project.findProperty('versionName') ?: '1.0.0') as String)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,8 +35,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (releaseStoreFile) {
+                storeFile file(releaseStoreFile)
+                storePassword signingValue('storePassword', 'QUITES_KEYSTORE_PASSWORD')
+                keyAlias signingValue('keyAlias', 'QUITES_KEY_ALIAS')
+                keyPassword signingValue('keyPassword', 'QUITES_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (releaseStoreFile) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

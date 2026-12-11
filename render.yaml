@@ -27,7 +27,8 @@ services:
       # Random 256-bit key, generated once by Render.
       - key: Jwt__SigningKey
         generateValue: true
-      # Added to the origins in appsettings.json (local web, Android and iOS app).
+      # Index 3 of the origins in appsettings.json (it lists this address too, so overriding it changes
+      # nothing; index 4, https://localhost, is the store build of the Android app).
       - key: Cors__AllowedOrigins__3
         value: https://quites-web.onrender.com
       # Trust Render's proxy headers, so the login rate limit sees each client's real IP.

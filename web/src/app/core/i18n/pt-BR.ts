@@ -420,4 +420,10 @@ export const ptBR: Translation = {
     updateReady: 'Uma nova versão do Quites está pronta.',
     update: 'Atualizar',
   },
+  legal: {
+    back: 'Voltar',
+    privacy: 'Política de privacidade',
+    updated: 'Atualizado em {{ date }}',
+    goDelete: 'Ir para as Configurações e excluir',
+  },
 };

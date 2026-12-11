@@ -80,3 +80,12 @@ mat-card-actions {
   max-width: 420px;
   margin-top: 16px;
 }
+
+.legal-links {
+  margin-top: 16px;
+  font: var(--mat-sys-body-small);
+
+  a {
+    color: var(--mat-sys-on-surface-variant);
+  }
+}

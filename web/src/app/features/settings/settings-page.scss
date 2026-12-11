@@ -100,3 +100,12 @@ mat-radio-group {
   display: block;
   margin-bottom: 12px;
 }
+
+.legal-links {
+  margin: 4px 4px 12px;
+  font: var(--mat-sys-body-medium);
+
+  a {
+    color: var(--mat-sys-primary);
+  }
+}

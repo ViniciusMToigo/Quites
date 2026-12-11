@@ -54,5 +54,18 @@ export const routes: Routes = [
     title: 'Join a group · Quites',
     loadComponent: () => import('./features/join/join-page').then((m) => m.JoinPage),
   },
+  {
+    // Public pages linked from the Google Play listing (no login needed).
+    path: 'privacy',
+    title: 'Privacy · Quites',
+    data: { page: 'privacy' },
+    loadComponent: () => import('./features/legal/legal-page').then((m) => m.LegalPage),
+  },
+  {
+    path: 'delete-account',
+    title: 'Delete your account · Quites',
+    data: { page: 'delete-account' },
+    loadComponent: () => import('./features/legal/legal-page').then((m) => m.LegalPage),
+  },
   { path: '**', redirectTo: 'groups' },
 ];
