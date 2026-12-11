@@ -22,28 +22,19 @@
   flex-shrink: 0;
 }
 
+/* The name and the members pill share a line; the pill drops below only when the name is long. */
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
 .members-link {
-  --avatar-size: 24px;
-  margin-top: 8px;
-  padding-inline: 8px 12px;
-
-  .faces {
-    display: inline-flex;
-    margin-right: 6px;
-
-    app-avatar {
-      /* Overlapping faces, each ringed with the page colour. */
-      box-shadow: 0 0 0 2px var(--mat-sys-surface);
-
-      & + app-avatar {
-        margin-left: -8px;
-      }
-    }
-  }
-
-  .add {
-    margin: 0 0 0 6px;
-  }
+  --mat-button-outlined-container-height: 32px;
+  --mat-button-outlined-horizontal-padding: 12px;
+  color: var(--mat-sys-primary);
 }
 
 .state-message {

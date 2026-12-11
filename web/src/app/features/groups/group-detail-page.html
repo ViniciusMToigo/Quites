@@ -20,25 +20,16 @@
   }
 
   <header class="page-header">
-    <div>
+    <div class="title-row">
       <h1>{{ current.name }}</h1>
-      <!-- The members, opened in a dialog: a pill with their faces, so it reads as something to tap. -->
+      <!-- The members, opened in a dialog: a pill, so it reads as something to tap. -->
       <button mat-stroked-button type="button" class="members-link" (click)="openMembers()">
-        <span class="faces">
-          @for (member of current.members.slice(0, 3); track member.id) {
-            <app-avatar
-              [path]="'users/' + member.id"
-              [photoId]="member.photoId"
-              [name]="member.name"
-            />
-          }
-        </span>
+        <mat-icon>group</mat-icon>
         <span class="count">{{
           current.members.length === 1
             ? ('common.oneMember' | transloco)
             : ('common.manyMembers' | transloco: { count: current.members.length })
         }}</span>
-        <mat-icon class="add" iconPositionEnd aria-hidden="true">person_add</mat-icon>
       </button>
     </div>
 
