@@ -9,7 +9,7 @@ namespace Quites.Auth.Api.Controllers;
 
 /// <summary>Registration with e-mail confirmation, login, password reset and the current user's profile.</summary>
 [Route("api/auth")]
-public sealed class AuthController(IAuthService authService) : ApiControllerBase
+public sealed class AuthController(IAuthService authService, IAccountDeletionService accountDeletion) : ApiControllerBase
 {
     /// <summary>The app sends its current language, so e-mails go out in it.</summary>
     private string? Language => Request.Headers.AcceptLanguage.FirstOrDefault();
@@ -138,6 +138,30 @@ public sealed class AuthController(IAuthService authService) : ApiControllerBase
     public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken)
     {
         await authService.ChangePasswordAsync(CurrentUserId, request, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Sets or removes (null or empty) the current user's Pix key. 400 if it is not a valid key.</summary>
+    [HttpPut("me/pix-key")]
+    [ProducesResponseType<UserDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<UserDto>> UpdatePixKey(UpdatePixKeyRequest request, CancellationToken cancellationToken) =>
+        Ok(await authService.UpdatePixKeyAsync(CurrentUserId, request, cancellationToken));
+
+    /// <summary>
+    /// Deletes the current user's account, given their password (400 with a "password" field error when
+    /// it's wrong, 403 for demo people). Groups keep their expenses; see IAccountDeletionService.
+    /// </summary>
+    [HttpPost("delete-account")]
+    [EnableRateLimiting(AuthRateLimiting.PolicyName)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> DeleteAccount(DeleteAccountRequest request, CancellationToken cancellationToken)
+    {
+        await accountDeletion.DeleteAsync(CurrentUserId, request, cancellationToken);
         return NoContent();
     }
 }

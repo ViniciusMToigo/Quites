@@ -8,6 +8,12 @@ export interface User {
   isDemo?: boolean;
   /** False for someone invited to a group who hasn't signed up and confirmed their e-mail yet. */
   emailConfirmed?: boolean;
+  /** The person deleted their account: only the name is left (and the e-mail is empty). */
+  isDeleted?: boolean;
+  /** Only on the logged-in user's own profile: where friends pay them with Pix (normalized), or null. */
+  pixKey?: string | null;
+  /** Changes with each new profile photo; null or missing without one. */
+  photoId?: string | null;
 }
 
 export interface RegisterRequest {
@@ -38,6 +44,8 @@ export interface GroupSummary {
   memberCount: number;
   /** ISO 4217 code, e.g. "BRL", or null until chosen. Every expense of the group is in this currency. */
   currency: string | null;
+  /** Changes with each new cover photo; null or missing without one. */
+  photoId?: string | null;
 }
 
 export interface Group {
@@ -51,6 +59,8 @@ export interface Group {
    * Can only change while the group has no expenses or payments.
    */
   currency: string | null;
+  /** Changes with each new cover photo; null or missing without one. */
+  photoId?: string | null;
 }
 
 /**
@@ -87,6 +97,10 @@ export interface Expense {
   paidByUserId: string;
   splitMethod: SplitMethod;
   shares: ExpenseShare[];
+  /** Chosen by hand; null or missing: the app works it out from the description (see core/categories). */
+  category?: ExpenseCategory | null;
+  /** The attached receipt's media type ("image/jpeg", "application/pdf"…), or null without one. */
+  receiptContentType?: string | null;
 }
 
 export interface ExpenseRequest {
@@ -97,6 +111,37 @@ export interface ExpenseRequest {
   paidByUserId: string;
   /** Who takes part and how. Without it, the expense is split equally among all members. */
   split?: ExpenseSplit;
+  /** Null lets the app work it out from the description. */
+  category?: ExpenseCategory | null;
+}
+
+/** Kinds of expense, each with its icon (see core/categories). Same codes as the API. */
+export type ExpenseCategory =
+  | 'groceries'
+  | 'restaurants'
+  | 'drinks'
+  | 'transport'
+  | 'fuel'
+  | 'lodging'
+  | 'travel'
+  | 'housing'
+  | 'utilities'
+  | 'entertainment'
+  | 'shopping'
+  | 'health'
+  | 'other';
+
+/** The secret part of a group's invite link (/join/{code}). */
+export interface Invite {
+  code: string;
+}
+
+/** What an invite link shows before joining. */
+export interface InvitePreview {
+  groupId: string;
+  name: string;
+  memberCount: number;
+  alreadyMember: boolean;
 }
 
 /** Positive: the member is owed money. Negative: the member owes money. */
@@ -112,6 +157,11 @@ export interface Transfer {
   toUserId: string;
   toName: string;
   amount: number;
+  /**
+   * Where to pay with Pix. Only on the current user's own payments, in groups in reais, when the person
+   * receiving set a key; null otherwise.
+   */
+  toPixKey?: string | null;
 }
 
 export interface GroupBalances {

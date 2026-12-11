@@ -49,6 +49,11 @@ It was built as a technical exercise: a .NET 8 backend following **Clean Archite
 5. Anyone can leave a group, and its manager can remove members, but only with a zero balance (debts are paid first). The manager can hand the group over to another member; if the manager leaves, the member who joined first takes over.
 6. I can see each member's balance and a short list of suggested payments that settles the group.
 7. When someone pays someone back (all of it or part), I can record the payment and the balances update. Only someone who owes can pay, only someone who is owed can receive, and never more than what is still owed. A payment recorded by mistake can be deleted.
+8. I can save my Pix key. Whoever owes me in a group in reais gets a "Pay with Pix" button with a QR code and a "copia e cola" code with the amount already filled in; nobody else sees my key.
+9. I can delete my account (with my password). My e-mail, password and Pix key are erased; my name stays on past expenses, and in groups where I still owe or am owed money I stay as a deleted account so the balances still add up. If I managed a group, the next member takes over.
+10. I can invite people with a link (shared through the phone's share sheet, e.g. on WhatsApp): whoever opens it joins the group, after logging in or signing up. The manager can replace the link so the old one stops working.
+11. Each expense has a category with an icon (groceries, restaurants, transport, lodging…), picked automatically from the description or chosen by hand, and can have a receipt (photo or PDF) attached. I can see the spending by category (the whole group's or just my part) and export the expenses to a spreadsheet (CSV).
+12. I can add a profile photo, and the manager a cover photo for the group (shown on the group page and in the list of groups). Photos are seen only by people who share a group.
 
 ---
 
@@ -81,6 +86,8 @@ dotnet run --project src/Quites.Auth.Api   # Auth API     on http://localhost:50
 ```
 
 On startup in Development, **Quites.Api applies the EF Core migrations**. Start it at least once before using the Auth API.
+
+**Files in development:** without R2 keys, both APIs keep receipts and photos in `.local-files/` at the repository root (ignored by git).
 
 **E-mails in development:** without `Email:BrevoApiKey`, the Auth API doesn't send e-mails: it writes them to its console instead. After signing up, copy the 6-digit code from there.
 
@@ -223,8 +230,9 @@ The live version runs on free plans, all over HTTPS.:
    ```
 
 2. **Brevo** (e-mails): create a free account (300 e-mails a day), add and confirm a sender address in *Senders, Domains & Dedicated IPs*, and create an API key in *SMTP & API → API Keys*. Free Render services block SMTP ports, so the Auth API uses Brevo's HTTP API instead. A free-mail sender (Gmail…) can't be authenticated, so Brevo sends from one of its own domains in its place; with an own domain, authenticate it in Brevo and use an address on it.
-3. **Render:** **New → Blueprint**, connect this GitHub repository, paste the connection string into `ConnectionStrings__Quites`, the Brevo key into `Email__BrevoApiKey` and the sender into `Email__FromAddress`, and click **Apply**. The first build takes a few minutes.
-4. Open `https://quites-auth.onrender.com/api/health` and `https://quites-api.onrender.com/api/health`; both should answer `Healthy`.
+3. **Cloudflare R2** (receipts and photos, 10 GB free): in the Cloudflare dashboard, open **R2**, create a bucket named `quites-files`, then **Manage R2 API Tokens → Create API token** with *Object Read & Write* on that bucket. Note the *Access Key ID*, the *Secret Access Key* and your *Account ID* (shown on the R2 page). Without them the app works, but uploading receipts and photos answers 503.
+4. **Render:** **New → Blueprint**, connect this GitHub repository, paste the connection string into `ConnectionStrings__Quites`, the Brevo key into `Email__BrevoApiKey`, the sender into `Email__FromAddress` and the three R2 values into `Storage__R2AccountId`, `Storage__R2AccessKeyId` and `Storage__R2SecretAccessKey` (all on `quites-auth`; `quites-api` copies them), and click **Apply**. The first build takes a few minutes.
+5. Open `https://quites-auth.onrender.com/api/health` and `https://quites-api.onrender.com/api/health`; both should answer `Healthy`.
 
 If Render gives a service another address (the name was taken), update `web/src/environments/environment.production.ts` and `Cors__AllowedOrigins__3` in `render.yaml`. Every push to `main` redeploys what changed.
 
@@ -250,7 +258,7 @@ To run the API images locally: `docker build -f src/Quites.Api/Dockerfile .` (sa
 Click **"Try the demo"** on the login page: no account or password needed. The API creates a **private copy** of the demo data for that visitor and logs in as its Alice:
 
 - **"Trip to Floripa"**: Alice, Bob and Carol, managed by Alice, 5 expenses (one only for Alice and Bob), and a payment from Carol to Alice.
-- **"Apartment 42"**: Bob and Alice, managed by Bob, 3 expenses (one split 40% / 60%).
+- **"Apartment 42"**: Bob and Alice, managed by Bob, 4 expenses (one split 40% / 60%). Bob paid the rent, so Alice owes him and can try "Pay with Pix" (Bob and Carol have made-up random Pix keys).
 - **"Summer house"**: Alice, Bob and Carol, managed by Alice, 30 expenses over two months, to see the app with a long list.
 
 A banner shows the app is in demo mode. Everything done there stays in that copy: other visitors never see it, and **logging out deletes it**. Copies of visitors who leave without logging out are deleted after 6 hours. Demo people are sealed off: a visitor can't add real users to a demo group, and real users can't add demo people (see `DemoSandbox` in `Quites.Infrastructure`).
@@ -363,7 +371,7 @@ erDiagram
 ```
 web/src/app/
   core/       auth (signal-based service, JWT interceptor, route guards), typed API clients, models, ProblemDetails helpers, i18n
-  features/   auth/, groups/, expenses/, balances/, settings/: one folder per feature, lazy-loaded pages
+  features/   auth/, groups/, expenses/, balances/, settings/, summary/ (by category, CSV), join/ (invite links): one folder per feature, lazy-loaded pages
   shared/     reusable dialogs
 ```
 
@@ -373,7 +381,12 @@ web/src/app/
 - **Three languages** (Portuguese, English, Spanish) with [Transloco](https://jsverse.gitbook.io/transloco). On the sign-in screens a language menu in the top bar (once signed in, the Settings page) switches every text, date and amount right away, without reloading, and the choice is remembered. The first time, the app follows the device language.
   - Texts live in `core/i18n/`: `en.ts` defines the keys, and the `Translation` type makes a missing key in `pt-BR.ts` or `es.ts` a compile error. They ship inside the bundle, so they also work offline in the mobile app.
   - The APIs answer errors in English, so the app shows its own translated message, picked by HTTP status and screen (`errorKey` in `core/http/problem-details.ts`).
-- **Settings page** (the account icon in the top bar): change your name and password, appearance (same as the device, light or dark; remembered on the device), language, and sign out. Colors use CSS `light-dark()`, so the whole app follows the chosen scheme.
+- **Settings page** (the account icon in the top bar): change your name and password, Pix key, appearance (same as the device, light or dark; remembered on the device), language, sign out and delete the account. Colors use CSS `light-dark()`, so the whole app follows the chosen scheme.
+- **Categories** (`core/categories`): the app picks an expense's category from words in its description, in the three languages ("Uber", "jantar", "Airbnb"…), until one is chosen by hand; only a hand-picked category is stored. The summary and the CSV export are built in the browser from the expenses already loaded.
+- **Receipts:** photos are shrunk in the browser (longest side 1600 px, JPEG) before upload, so a 5 MB phone photo becomes a few hundred KB. The API keeps them in Cloudflare R2 (S3-compatible API), under `receipts/{group}/{expense}/`, and deletes them with their expense or group.
+- **Photos:** shrunk in the browser (profile 512 px, cover 1600 px) and stored in R2 like receipts. Reading them needs the token, so `PhotoCache` fetches each one once and keeps an object URL; `<app-avatar>` shows the photo, else the initials.
+- **Sharing and files:** in the Android app, invite links and exported files go through the system share sheet (`@capacitor/share`, `@capacitor/filesystem`); in browsers, the Web Share API or the clipboard, and a normal download.
+- **Pix** (`core/pix/pix.ts`): keys are typed by kind (CPF, CNPJ, phone, e-mail, random) and stored normalized; the API checks the same rules (`PixKeys` in the domain, CPF and CNPJ check digits included). The payment code is a static BR Code (the Central Bank's EMV format with a CRC-16 checksum) built in the browser and drawn as a QR code with [uqr](https://github.com/unjs/uqr); no bank integration is needed. "I paid" records the payment.
 
 ---
 
@@ -397,6 +410,8 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 | GET | `/api/auth/me` | token | 200 user | 401 |
 | PUT | `/api/auth/me` | token | 200 user | `{ name }`: renames the account. 400 validation |
 | POST | `/api/auth/change-password` | token | 204 | `{ currentPassword, newPassword }`. 400 wrong current password or weak new one, 403 demo account |
+| PUT | `/api/auth/me/pix-key` | token | 200 user | `{ pixKey }` normalized, or null/empty to remove it. 400 not a valid key. Only the user's own profile carries `pixKey` |
+| POST | `/api/auth/delete-account` | token | 204 | `{ password }`. Erases e-mail, password and Pix key; leaves groups with a zero balance, stays (as `isDeleted`) where money is still owed, hands managed groups over. 400 wrong password, 403 demo account |
 
 ### Expenses API (`:5080`), every route requires a token
 
@@ -410,12 +425,23 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 | POST | `/api/groups/{groupId}/members` | 200 | `{ email, name? }`: add someone by e-mail. Without an account, they are invited: added as not confirmed (`emailConfirmed: false`) and e-mailed a link to sign up; signing up with that e-mail turns it into their account |
 | DELETE | `/api/groups/{groupId}/members/{userId}` | 204 | leave (own id) or remove someone (**manager only**, 403); the person's balance must be zero (409). The last member leaving deletes the group |
 | PUT | `/api/groups/{groupId}/owner` | 200 | `{ userId }`: hand the group over to another member, **manager only** |
+| PUT / DELETE | `/api/groups/{groupId}/photo` | 204 | cover photo (multipart `file`, JPEG, PNG or WebP up to 2 MB). **Manager only** |
+| GET | `/api/groups/{groupId}/photo` | 200 file | members only; the app adds `?v={photoId}` so a new photo isn't cached as the old one |
+| PUT / DELETE | `/api/me/photo` | 200 user | the current user's photo (same rules as the cover); 403 in the demo |
+| GET | `/api/users/{userId}/photo` | 200 file | the user's own, or someone they share a group with (404 otherwise) |
+| GET | `/api/groups/{groupId}/invite` | 200 `{ code }` | the invite code (created the first time); the app shares `/join/{code}`. Any member |
+| POST | `/api/groups/{groupId}/invite` | 200 `{ code }` | a new code, so older links stop working. **Manager only** |
+| GET | `/api/invites/{code}` | 200 | `{ groupId, name, memberCount, alreadyMember }`; 404 wrong or replaced code (and demo copies, which stay sealed off) |
+| POST | `/api/invites/{code}/join` | 200 group | joins the group (nothing changes if already a member) |
 | GET | `/api/groups/{groupId}/expenses` | 200 | newest first |
-| POST | `/api/groups/{groupId}/expenses` | 201 + `Location` | `{ description, amount, date, paidByUserId, split? }`. `split` is `{ method, participants: [{ userId, value? }] }` with `method` `Equal`, `Exact`, `Percentage` or `Shares`; without it, equally among all current members |
+| POST | `/api/groups/{groupId}/expenses` | 201 + `Location` | `{ description, amount, date, paidByUserId, split?, category? }`. `category` is one of `groceries`, `restaurants`, `drinks`, `transport`, `fuel`, `lodging`, `travel`, `housing`, `utilities`, `entertainment`, `shopping`, `health`, `other`, or null to let the app pick it from the description. `split` is `{ method, participants: [{ userId, value? }] }` with `method` `Equal`, `Exact`, `Percentage` or `Shares`; without it, equally among all current members |
 | GET | `/api/expenses/{expenseId}` | 200 | |
 | PUT | `/api/expenses/{expenseId}` | 200 | same body as creating; splits again |
-| DELETE | `/api/expenses/{expenseId}` | 204 | |
-| GET | `/api/groups/{groupId}/balances` | 200 | balances (expenses and recorded payments) and suggested transfers |
+| DELETE | `/api/expenses/{expenseId}` | 204 | deletes its receipt too |
+| PUT | `/api/expenses/{expenseId}/receipt` | 200 expense | multipart `file`: JPEG, PNG, WebP or PDF up to 5 MB (400 otherwise), replacing any previous one. 403 in the demo, 503 without storage |
+| GET | `/api/expenses/{expenseId}/receipt` | 200 file | the receipt itself; 404 without one |
+| DELETE | `/api/expenses/{expenseId}/receipt` | 200 expense | removes it |
+| GET | `/api/groups/{groupId}/balances` | 200 | balances (expenses and recorded payments) and suggested transfers. On the caller's own transfers, in groups in BRL, `toPixKey` has the receiver's Pix key |
 | GET | `/api/groups/{groupId}/settlements` | 200 | payments between members, newest first |
 | POST | `/api/groups/{groupId}/settlements` | 201 + `Location` | `{ fromUserId, toUserId, amount, date }`: both must be members; the payer must owe money, the receiver must be owed, and the amount can't be more than either (409) |
 | GET | `/api/settlements/{settlementId}` | 200 | |
@@ -428,19 +454,19 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 ## Tests
 
 ```bash
-dotnet test                       # backend: 367 tests (Docker must be running)
-cd web && npm test                # frontend: 112 tests (watch mode)
+dotnet test                       # backend: 447 tests (Docker must be running)
+cd web && npm test                # frontend: 168 tests (watch mode)
 cd web && npm run test:ci         # frontend, single run
 ```
 
 | Project | Kind | What it covers |
 |---|---|---|
-| `Quites.Domain.Tests` (133) | unit | splitting to the cent (equal, amounts, percentages, shares), balances, debt simplification, entity invariants |
-| `Quites.Application.Tests` (144) | unit, NSubstitute fakes | use cases, authorization rules (who manages, leaving with a zero balance), e-mail codes (expiry, attempts, cooldown), validators |
+| `Quites.Domain.Tests` (162) | unit | splitting to the cent (equal, amounts, percentages, shares), balances, debt simplification, entity invariants, Pix keys |
+| `Quites.Application.Tests` (190) | unit, NSubstitute fakes | use cases, authorization rules (who manages, leaving with a zero balance), e-mail codes (expiry, attempts, cooldown), account deletion, invites, receipts, photos, Pix keys shown only to whoever pays, validators |
 | `Quites.Infrastructure.Tests` (38) | integration, **real PostgreSQL via Testcontainers** | mappings, repositories, cascades, unique e-mail, demo copies (create, delete, clean up); PBKDF2, JWT and Brevo sender unit tests |
-| `Quites.Auth.Api.Tests` (18) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | status codes, ProblemDetails, tokens, e-mail confirmation and password reset (with a fake e-mail sender), login rate limit |
-| `Quites.Api.Tests` (34) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, production startup |
-| `web` (112) | unit, Vitest | auth service, session storage, interceptor, guards, API clients, i18n, theme, split preview, pages and dialogs |
+| `Quites.Auth.Api.Tests` (20) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | status codes, ProblemDetails, tokens, e-mail confirmation and password reset (with a fake e-mail sender), login rate limit |
+| `Quites.Api.Tests` (37) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, invite links, receipt and photo upload and download, production startup |
+| `web` (168) | unit, Vitest | auth service, session storage, interceptor, guards, API clients, i18n, theme, split preview, categories, CSV export, Pix keys and payment code (checked against the Central Bank's example), pages and dialogs |
 
 **TDD.** Every backend layer was written test-first. The git history shows each step as a `test:` commit (failing tests and stubs) followed by a `feat:` commit (implementation).
 

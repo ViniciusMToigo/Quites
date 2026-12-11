@@ -8,6 +8,27 @@
 @if (auth.currentUser(); as user) {
   <section>
     <h2>{{ 'settings.account' | transloco }}</h2>
+    <!-- Demo people can't upload files (their copy is deleted straight from the database). -->
+    <div class="photo">
+      <app-avatar
+        class="big-avatar"
+        [path]="'users/' + user.id"
+        [photoId]="user.photoId"
+        [name]="user.name"
+      />
+      @if (!user.isDemo) {
+        <input #photoInput type="file" accept="image/*" hidden (change)="pickPhoto(photoInput)" />
+        <button mat-stroked-button type="button" class="change-photo" (click)="photoInput.click()">
+          <mat-icon>add_a_photo</mat-icon>
+          {{ (user.photoId ? 'settings.photo.change' : 'settings.photo.add') | transloco }}
+        </button>
+        @if (user.photoId) {
+          <button mat-button type="button" class="remove-photo" (click)="removePhoto()">
+            {{ 'settings.photo.remove' | transloco }}
+          </button>
+        }
+      }
+    </div>
     <form class="name-form" (submit)="$event.preventDefault(); saveName()">
       <mat-form-field subscriptSizing="dynamic">
         <mat-label>{{ 'auth.nameLabel' | transloco }}</mat-label>
@@ -27,6 +48,34 @@
         {{ 'settings.changePassword' | transloco }}
       </button>
     }
+  </section>
+}
+
+@if (auth.currentUser(); as user) {
+  <section>
+    <h2>{{ 'settings.pix.title' | transloco }}</h2>
+    <p class="hint">{{ 'settings.pix.hint' | transloco }}</p>
+    <div class="pix-row">
+      @if (user.pixKey; as key) {
+        <span class="pix-key">
+          {{ 'settings.pix.types.' + pixKeyType(key) | transloco }} · {{ formatPixKey(key) }}
+        </span>
+        <span class="pix-actions">
+          <button mat-button type="button" (click)="editPixKey(key)">
+            {{ 'settings.pix.change' | transloco }}
+          </button>
+          <button mat-button type="button" class="remove-pix" (click)="removePixKey()">
+            {{ 'settings.pix.remove' | transloco }}
+          </button>
+        </span>
+      } @else {
+        <span class="pix-key none">{{ 'settings.pix.none' | transloco }}</span>
+        <button mat-stroked-button type="button" class="add-pix" (click)="editPixKey(null)">
+          <mat-icon>add</mat-icon>
+          {{ 'settings.pix.add' | transloco }}
+        </button>
+      }
+    </div>
   </section>
 }
 
@@ -58,9 +107,16 @@
   </mat-radio-group>
 </section>
 
-<section>
+<section class="end">
   <button mat-stroked-button type="button" class="logout" (click)="logout()">
     <mat-icon>logout</mat-icon>
     {{ 'app.logout' | transloco }}
   </button>
+  <!-- Demo people are deleted when they log out, so there is nothing else to delete. -->
+  @if (auth.currentUser() && !auth.currentUser()?.isDemo) {
+    <button mat-button type="button" class="delete-account" (click)="deleteAccount()">
+      <mat-icon>delete_forever</mat-icon>
+      {{ 'settings.deleteAccount.button' | transloco }}
+    </button>
+  }
 </section>

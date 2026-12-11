@@ -26,6 +26,11 @@ public sealed class ExpenseRequestValidator : AbstractValidator<ExpenseRequest>
         RuleFor(r => r.PaidByUserId)
             .NotEmpty();
 
+        RuleFor(r => r.Category)
+            .Must(ExpenseCategories.IsValid)
+            .When(r => r.Category is not null)
+            .WithMessage("Unknown expense category.");
+
         RuleFor(r => r.Split!)
             .SetValidator(new ExpenseSplitRequestValidator())
             .When(r => r.Split is not null);

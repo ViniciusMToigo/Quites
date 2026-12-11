@@ -1,6 +1,10 @@
 using FluentValidation;
 using Quites.Application.Abstractions.Email;
+using Microsoft.Extensions.Logging;
 using Quites.Application.Abstractions.Persistence;
+using Quites.Application.Abstractions.Storage;
+using Quites.Application.Expenses;
+using Quites.Application.Photos;
 using Quites.Application.Auth;
 using Quites.Application.Common.Exceptions;
 using Quites.Application.Users;
@@ -21,7 +25,9 @@ public sealed class GroupService(
     IValidator<AddMemberRequest> addMemberValidator,
     IValidator<TransferOwnershipRequest> transferValidator,
     IEmailSender emailSender,
-    IAppLinks appLinks) : IGroupService
+    IAppLinks appLinks,
+    IFileStorage receipts,
+    ILogger<GroupService> logger) : IGroupService
 {
     public async Task<GroupDto> CreateAsync(Guid currentUserId, CreateGroupRequest request, CancellationToken cancellationToken)
     {
@@ -39,7 +45,7 @@ public sealed class GroupService(
         var myGroups = await groups.GetForUserAsync(currentUserId, cancellationToken);
 
         return myGroups
-            .Select(g => new GroupSummaryDto(g.Id, g.Name, g.Members.Count, g.Currency))
+            .Select(g => new GroupSummaryDto(g.Id, g.Name, g.Members.Count, g.Currency, PhotoService.PhotoIdOf(g.PhotoKey)))
             .ToList();
     }
 
@@ -77,8 +83,10 @@ public sealed class GroupService(
     public async Task DeleteAsync(Guid currentUserId, Guid groupId, CancellationToken cancellationToken)
     {
         var group = await GetForOwnerAsync(groupId, currentUserId, cancellationToken);
+        var receiptKeys = await ReceiptService.ReceiptKeysOfGroupAsync(expenses, group.Id, cancellationToken);
         groups.Remove(group);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await ReceiptService.DeleteAllQuietlyAsync(receipts, logger, [.. receiptKeys, .. OwnFiles(group)], cancellationToken);
     }
 
     public async Task<GroupDto> AddMemberAsync(
@@ -162,12 +170,19 @@ public sealed class GroupService(
         }
 
         group.RemoveMember(userId);
-        if (!group.HasMembers)
+        var deleted = !group.HasMembers;
+        if (deleted)
         {
             groups.Remove(group);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (deleted)
+        {
+            var receiptKeys = groupExpenses.Where(e => e.ReceiptKey is not null).Select(e => e.ReceiptKey!)
+                .Concat(OwnFiles(group));
+            await ReceiptService.DeleteAllQuietlyAsync(receipts, logger, receiptKeys, cancellationToken);
+        }
     }
 
     public async Task<GroupDto> TransferOwnershipAsync(
@@ -181,6 +196,78 @@ public sealed class GroupService(
 
         return await ToDtoAsync(group, cancellationToken);
     }
+
+    public async Task<InviteDto> GetInviteAsync(Guid currentUserId, Guid groupId, CancellationToken cancellationToken)
+    {
+        var group = await groups.GetForMemberAsync(groupId, currentUserId, cancellationToken);
+        if (group.InviteCode is null)
+        {
+            group.ChangeInviteCode(NewInviteCode());
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        return new InviteDto(group.InviteCode!);
+    }
+
+    public async Task<InviteDto> ResetInviteAsync(Guid currentUserId, Guid groupId, CancellationToken cancellationToken)
+    {
+        var group = await GetForOwnerAsync(groupId, currentUserId, cancellationToken);
+        group.ChangeInviteCode(NewInviteCode());
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return new InviteDto(group.InviteCode!);
+    }
+
+    public async Task<InvitePreviewDto> PreviewInviteAsync(Guid currentUserId, string code, CancellationToken cancellationToken)
+    {
+        var group = await GetByInviteAsync(currentUserId, code, cancellationToken);
+        return new InvitePreviewDto(group.Id, group.Name, group.Members.Count, group.IsMember(currentUserId));
+    }
+
+    public async Task<GroupDto> JoinAsync(Guid currentUserId, string code, CancellationToken cancellationToken)
+    {
+        var group = await GetByInviteAsync(currentUserId, code, cancellationToken);
+        if (!group.IsMember(currentUserId))
+        {
+            group.AddMember(currentUserId);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        return await ToDtoAsync(group, cancellationToken);
+    }
+
+    /// <summary>
+    /// The group behind an invite code. Like adding by e-mail, demo copies are sealed off: a demo visitor
+    /// can't join a real group and nobody can join a demo one, so those codes simply aren't found.
+    /// </summary>
+    private async Task<Group> GetByInviteAsync(Guid currentUserId, string code, CancellationToken cancellationToken)
+    {
+        var group = string.IsNullOrWhiteSpace(code) || code.Length != Group.InviteCodeLength
+            ? null
+            : await groups.GetByInviteCodeAsync(code, cancellationToken);
+        if (group is null)
+        {
+            throw new NotFoundException("Invite", code);
+        }
+
+        var me = await users.GetByIdAsync(currentUserId, cancellationToken)
+            ?? throw new NotFoundException("User", currentUserId);
+        var owner = await users.GetByIdAsync(group.OwnerUserId, cancellationToken);
+        if (me.IsDemo || me.IsDeleted || owner?.IsDemo == true)
+        {
+            throw new NotFoundException("Invite", code);
+        }
+
+        return group;
+    }
+
+    /// <summary>22 random URL-safe characters (128 bits): impossible to guess.</summary>
+    private static string NewInviteCode() =>
+        Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    private static IEnumerable<string> OwnFiles(Group group) =>
+        group.PhotoKey is null ? [] : [group.PhotoKey];
 
     /// <summary>Members who don't manage the group can see it (403), outsiders can't (404).</summary>
     private async Task<Group> GetForOwnerAsync(Guid groupId, Guid userId, CancellationToken cancellationToken)
@@ -204,6 +291,7 @@ public sealed class GroupService(
             group.Name,
             group.OwnerUserId,
             members.OrderBy(u => u.Name, StringComparer.OrdinalIgnoreCase).Select(UserDto.From).ToList(),
-            group.Currency);
+            group.Currency,
+            PhotoService.PhotoIdOf(group.PhotoKey));
     }
 }

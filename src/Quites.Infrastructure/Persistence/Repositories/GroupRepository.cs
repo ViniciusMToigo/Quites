@@ -15,6 +15,11 @@ public sealed class GroupRepository(QuitesDbContext db) : IGroupRepository
             .Include(g => g.Members.OrderBy(m => EF.Property<DateTimeOffset>(m, QuitesDbContext.CreatedAtColumn)))
             .FirstOrDefaultAsync(g => g.Id == id, cancellationToken);
 
+    public Task<Group?> GetByInviteCodeAsync(string inviteCode, CancellationToken cancellationToken) =>
+        db.Groups
+            .Include(g => g.Members.OrderBy(m => EF.Property<DateTimeOffset>(m, QuitesDbContext.CreatedAtColumn)))
+            .FirstOrDefaultAsync(g => g.InviteCode == inviteCode, cancellationToken);
+
     public async Task<IReadOnlyList<Group>> GetForUserAsync(Guid userId, CancellationToken cancellationToken) =>
         await db.Groups
             .Include(g => g.Members.OrderBy(m => EF.Property<DateTimeOffset>(m, QuitesDbContext.CreatedAtColumn)))

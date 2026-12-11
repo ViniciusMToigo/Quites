@@ -1,5 +1,7 @@
 using FluentValidation;
+using Microsoft.Extensions.Logging;
 using Quites.Application.Abstractions.Persistence;
+using Quites.Application.Abstractions.Storage;
 using Quites.Application.Common.Exceptions;
 using Quites.Application.Groups;
 using Quites.Domain.Expenses;
@@ -11,7 +13,9 @@ public sealed class ExpenseService(
     IExpenseRepository expenses,
     IGroupRepository groups,
     IUnitOfWork unitOfWork,
-    IValidator<ExpenseRequest> validator) : IExpenseService
+    IValidator<ExpenseRequest> validator,
+    IFileStorage receipts,
+    ILogger<ExpenseService> logger) : IExpenseService
 {
     public async Task<ExpenseDto> CreateAsync(Guid currentUserId, Guid groupId, ExpenseRequest request, CancellationToken cancellationToken)
     {
@@ -20,6 +24,7 @@ public sealed class ExpenseService(
         var group = await groups.GetForMemberAsync(groupId, currentUserId, cancellationToken);
         var expense = Expense.Create(
             group, request.Description, request.Amount, request.Date, request.PaidByUserId, request.ToSplit());
+        expense.Categorize(request.Category);
 
         expenses.Add(expense);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -51,6 +56,7 @@ public sealed class ExpenseService(
 
         var (expense, group) = await GetForMemberAsync(expenseId, currentUserId, cancellationToken);
         expense.Update(group, request.Description, request.Amount, request.Date, request.PaidByUserId, request.ToSplit());
+        expense.Categorize(request.Category);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return ExpenseDto.From(expense);
@@ -62,6 +68,7 @@ public sealed class ExpenseService(
 
         expenses.Remove(expense);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await ReceiptService.DeleteQuietlyAsync(receipts, logger, expense.ReceiptKey, cancellationToken);
     }
 
     /// <summary>

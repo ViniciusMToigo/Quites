@@ -48,5 +48,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/groups/group-detail-page').then((m) => m.GroupDetailPage),
   },
+  {
+    // The invite link shared on WhatsApp. Not guarded: logged out, it saves the invite and goes to log in.
+    path: 'join/:code',
+    title: 'Join a group · Quites',
+    loadComponent: () => import('./features/join/join-page').then((m) => m.JoinPage),
+  },
   { path: '**', redirectTo: 'groups' },
 ];

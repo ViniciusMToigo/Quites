@@ -25,12 +25,20 @@ public sealed class BalanceService(
         var transfers = DebtSimplifier.Simplify(balances);
 
         var people = await users.GetByIdsAsync(balances.Select(b => b.UserId), cancellationToken);
-        var names = people.ToDictionary(u => u.Id, u => u.Name);
-        string NameOf(Guid userId) => names.GetValueOrDefault(userId, "Unknown user");
+        var byId = people.ToDictionary(u => u.Id);
+        string NameOf(Guid userId) => byId.TryGetValue(userId, out var user) ? user.Name : "Unknown user";
+
+        // Pix keys are only shown to whoever has to pay that person, and Pix only moves reais.
+        string? PixKeyFor(Guid fromUserId, Guid toUserId) =>
+            fromUserId == currentUserId && group.Currency == "BRL" && byId.TryGetValue(toUserId, out var user)
+                ? user.PixKey
+                : null;
 
         return new GroupBalancesDto(
             group.Id,
             balances.Select(b => new MemberBalanceDto(b.UserId, NameOf(b.UserId), b.Amount)).ToList(),
-            transfers.Select(t => new TransferDto(t.FromUserId, NameOf(t.FromUserId), t.ToUserId, NameOf(t.ToUserId), t.Amount)).ToList());
+            transfers.Select(t => new TransferDto(
+                t.FromUserId, NameOf(t.FromUserId), t.ToUserId, NameOf(t.ToUserId), t.Amount, PixKeyFor(t.FromUserId, t.ToUserId)))
+                .ToList());
     }
 }

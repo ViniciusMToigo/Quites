@@ -17,8 +17,11 @@ public static class DependencyInjection
 
         services.AddScoped<EmailCodes>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IAccountDeletionService, AccountDeletionService>();
         services.AddScoped<IGroupService, GroupService>();
         services.AddScoped<IExpenseService, ExpenseService>();
+        services.AddScoped<IReceiptService, ReceiptService>();
+        services.AddScoped<Photos.IPhotoService, Photos.PhotoService>();
         services.AddScoped<IBalanceService, BalanceService>();
         services.AddScoped<ISettlementService, SettlementService>();
 

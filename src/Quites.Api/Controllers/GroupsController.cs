@@ -92,4 +92,22 @@ public sealed class GroupsController(IGroupService groups) : ApiControllerBase
     public async Task<ActionResult<GroupDto>> TransferOwnership(
         Guid groupId, TransferOwnershipRequest request, CancellationToken cancellationToken) =>
         Ok(await groups.TransferOwnershipAsync(CurrentUserId, groupId, request, cancellationToken));
+
+    /// <summary>
+    /// The group's invite code (created the first time): the app shares the link /join/{code}, and
+    /// whoever opens it joins. Any member can get it.
+    /// </summary>
+    [HttpGet("{groupId:guid}/invite")]
+    [ProducesResponseType<InviteDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<InviteDto>> GetInvite(Guid groupId, CancellationToken cancellationToken) =>
+        Ok(await groups.GetInviteAsync(CurrentUserId, groupId, cancellationToken));
+
+    /// <summary>Replaces the invite code, so links shared before stop working. Manager only.</summary>
+    [HttpPost("{groupId:guid}/invite")]
+    [ProducesResponseType<InviteDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<InviteDto>> ResetInvite(Guid groupId, CancellationToken cancellationToken) =>
+        Ok(await groups.ResetInviteAsync(CurrentUserId, groupId, cancellationToken));
 }

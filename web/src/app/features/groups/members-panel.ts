@@ -15,13 +15,17 @@ import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
 import { AddMemberDialog, AddMemberResult } from './add-member-dialog';
 import { Notifier } from '../../shared/notifier';
 
+import { Avatar } from '../../shared/avatar';
+import { APP_CONFIG } from '../../core/config/app-config';
+import { Sharing } from '../../core/files/sharing';
+
 /**
  * The group's members: anyone adds people by e-mail and can leave; the manager also removes members
  * and hands the group over to someone else.
  */
 @Component({
   selector: 'app-members-panel',
-  imports: [MatListModule, MatMenuModule, MatIconModule, MatButtonModule, TranslocoPipe],
+  imports: [MatListModule, MatMenuModule, MatIconModule, MatButtonModule, TranslocoPipe, Avatar],
   template: `
     <!-- Same pattern as the expenses tab: a labelled button on wide screens, a round "+" on phones. -->
     <div class="toolbar">
@@ -42,10 +46,27 @@ import { Notifier } from '../../shared/notifier';
       </button>
     </div>
 
+    <div class="invite">
+      <button mat-stroked-button type="button" class="invite-link" (click)="shareInvite()">
+        <mat-icon>share</mat-icon>
+        {{ 'members.inviteLink' | transloco }}
+      </button>
+      @if (isManager()) {
+        <button mat-button type="button" class="reset-link" (click)="resetInvite()">
+          {{ 'members.resetLink' | transloco }}
+        </button>
+      }
+    </div>
+
     <mat-list>
       @for (member of group().members; track member.id) {
         <mat-list-item>
-          <mat-icon matListItemIcon>person</mat-icon>
+          <app-avatar
+            matListItemAvatar
+            [path]="'users/' + member.id"
+            [photoId]="member.photoId"
+            [name]="member.name"
+          />
           <span matListItemTitle>
             {{ member.name }}
             @if (member.id === me()) {
@@ -54,11 +75,15 @@ import { Notifier } from '../../shared/notifier';
             @if (member.id === group().ownerUserId) {
               <span class="badge">{{ 'members.manager' | transloco }}</span>
             }
-            @if (member.emailConfirmed === false) {
+            @if (member.isDeleted) {
+              <span class="badge deleted">{{ 'members.deleted' | transloco }}</span>
+            } @else if (member.emailConfirmed === false) {
               <span class="badge pending">{{ 'members.notVerified' | transloco }}</span>
             }
           </span>
-          <span matListItemLine>{{ member.email }}</span>
+          @if (member.email) {
+            <span matListItemLine>{{ member.email }}</span>
+          }
           @if (member.id === me() || isManager()) {
             <button
               matListItemMeta
@@ -83,10 +108,13 @@ import { Notifier } from '../../shared/notifier';
             <span>{{ 'members.leave' | transloco }}</span>
           </button>
         } @else {
-          <button mat-menu-item type="button" (click)="makeManager(member)">
-            <mat-icon>manage_accounts</mat-icon>
-            <span>{{ 'members.makeManager' | transloco }}</span>
-          </button>
+          <!-- Someone who deleted their account can't manage anything. -->
+          @if (!member.isDeleted) {
+            <button mat-menu-item type="button" (click)="makeManager(member)">
+              <mat-icon>manage_accounts</mat-icon>
+              <span>{{ 'members.makeManager' | transloco }}</span>
+            </button>
+          }
           <button mat-menu-item type="button" (click)="remove(member)">
             <mat-icon>person_remove</mat-icon>
             <span>{{ 'members.remove' | transloco }}</span>
@@ -105,6 +133,13 @@ import { Notifier } from '../../shared/notifier';
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+      margin-bottom: 8px;
+    }
+    .invite {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
       margin-bottom: 8px;
     }
     .hint {
@@ -143,6 +178,11 @@ import { Notifier } from '../../shared/notifier';
       background: light-dark(#fdecc8, #5c4100);
       color: light-dark(#6b4500, #ffdea6);
     }
+    /* Grey: the person deleted their account. */
+    .badge.deleted {
+      background: var(--mat-sys-surface-container-highest);
+      color: var(--mat-sys-on-surface-variant);
+    }
   `,
 })
 export class MembersPanel {
@@ -151,6 +191,8 @@ export class MembersPanel {
   private readonly dialog = inject(MatDialog);
   private readonly notifier = inject(Notifier);
   private readonly language = inject(LanguageService);
+  private readonly sharing = inject(Sharing);
+  private readonly webUrl = inject(APP_CONFIG).webUrl;
 
   readonly group = input.required<Group>();
   /** The group changed and here is its new state. */
@@ -164,6 +206,43 @@ export class MembersPanel {
   protected readonly isManager = computed(() => this.group().ownerUserId === this.me());
 
   protected readonly adding = signal(false);
+
+  /**
+   * Shares the group's invite link through the phone's share sheet (WhatsApp, Telegram…), or copies
+   * it where there is none. Whoever opens it joins the group.
+   */
+  protected shareInvite(): void {
+    const group = this.group();
+    this.groupsApi.invite(group.id).subscribe({
+      next: async ({ code }) => {
+        const outcome = await this.sharing.shareLink(
+          this.language.translate('members.inviteShareTitle', { name: group.name }),
+          this.language.translate('members.inviteShareText', { name: group.name }),
+          `${this.webUrl}/join/${code}`,
+        );
+        if (outcome === 'copied') {
+          this.notify('members.linkCopied');
+        }
+      },
+      error: (error: unknown) => this.showError(error),
+    });
+  }
+
+  /** A new link, for when the old one went somewhere it shouldn't. Manager only. */
+  protected resetInvite(): void {
+    const group = this.group();
+    this.confirm(
+      {
+        title: this.language.translate('members.resetLinkTitle'),
+        message: this.language.translate('members.resetLinkMessage'),
+        confirmLabel: this.language.translate('members.resetLink'),
+      },
+      () => this.groupsApi.resetInvite(group.id),
+    ).subscribe({
+      next: () => this.notify('members.linkReset'),
+      error: (error: unknown) => this.showError(error),
+    });
+  }
 
   /** Asks for the e-mail; people without an account are invited by e-mail. */
   protected add(): void {

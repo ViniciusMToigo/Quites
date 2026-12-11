@@ -2,4 +2,5 @@
 export const environment = {
   authApiUrl: 'http://localhost:5090/api',
   apiUrl: 'http://localhost:5080/api',
+  webUrl: 'http://localhost:4200',
 };

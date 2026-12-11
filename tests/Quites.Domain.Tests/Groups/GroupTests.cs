@@ -207,4 +207,26 @@ public class GroupTests
         act.Should().Throw<DomainException>().WithMessage("*member*");
         group.OwnerUserId.Should().Be(Alice);
     }
+    [Fact]
+    public void ChangeInviteCode_SetsANewCode()
+    {
+        var group = Group.Create("Trip", Alice);
+
+        group.InviteCode.Should().BeNull();
+        group.ChangeInviteCode("abcdefghijklmnopqrstuv");
+
+        group.InviteCode.Should().Be("abcdefghijklmnopqrstuv");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("short")]
+    public void ChangeInviteCode_WithAMalformedCode_Throws(string code)
+    {
+        var group = Group.Create("Trip", Alice);
+
+        var act = () => group.ChangeInviteCode(code);
+
+        act.Should().Throw<DomainException>();
+    }
 }

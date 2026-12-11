@@ -39,6 +39,9 @@ public interface IAuthService
     /// </summary>
     Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken cancellationToken);
 
+    /// <summary>Sets or removes (null or empty) the user's Pix key. 400 if it is not a valid key.</summary>
+    Task<UserDto> UpdatePixKeyAsync(Guid userId, UpdatePixKeyRequest request, CancellationToken cancellationToken);
+
     /// <summary>Creates a private copy of the demo data and logs in as its Alice.</summary>
     Task<AuthResponse> StartDemoAsync(CancellationToken cancellationToken);
 

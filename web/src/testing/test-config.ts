@@ -5,6 +5,7 @@ import { AuthResponse, Group, User } from '../app/core/models/api.models';
 export const TEST_CONFIG: AppConfig = {
   authApiUrl: 'http://auth.test/api',
   apiUrl: 'http://api.test/api',
+  webUrl: 'http://web.test',
 };
 
 export const ALICE: User = { id: 'alice-id', name: 'Alice', email: 'alice@quites.dev' };

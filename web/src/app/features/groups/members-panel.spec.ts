@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 import { ALICE, BOB, TEST_CONFIG, TRIP, sessionFor } from '../../../testing/test-config';
 import { APP_CONFIG } from '../../core/config/app-config';
 import { Group } from '../../core/models/api.models';
+import { Sharing } from '../../core/files/sharing';
 import { MembersPanel } from './members-panel';
 
 describe('MembersPanel', () => {
@@ -136,5 +137,27 @@ describe('MembersPanel', () => {
     await fixture.whenStable();
 
     expect(document.body.textContent).toContain('This person is already in the group.');
+  });
+
+  it('shares the invite link through the share sheet', async () => {
+    const { element } = await render(TRIP);
+    const share = vi.spyOn(TestBed.inject(Sharing), 'shareLink').mockResolvedValue('shared');
+
+    element.querySelector<HTMLButtonElement>('.invite-link')!.click();
+    httpTesting.expectOne(`${TEST_CONFIG.apiUrl}/groups/${TRIP.id}/invite`).flush({ code: 'abc' });
+    await Promise.resolve();
+
+    expect(share).toHaveBeenCalledWith(
+      expect.stringContaining('Trip to Floripa'),
+      expect.stringContaining('Trip to Floripa'),
+      'http://web.test/join/abc',
+    );
+  });
+
+  it('marks people who deleted their account and hides their e-mail', async () => {
+    const gone = { id: 'gone', name: 'Dan', email: '', isDeleted: true };
+    const { element } = await render({ ...TRIP, members: [ALICE, gone] });
+
+    expect(element.querySelector('.badge.deleted')?.textContent).toContain('deleted account');
   });
 });

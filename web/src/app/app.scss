@@ -27,11 +27,16 @@
 }
 
 .settings-link {
-  --mat-button-text-label-text-color: var(--mat-sys-on-primary);
+  --mat-button-text-label-text-color: light-dark(var(--mat-sys-on-primary), var(--mat-sys-primary));
   min-width: 0;
+  height: 48px;
 
+  // Bigger than the default 24px: it's the only way into the settings.
   mat-icon {
     margin: 0;
+    width: 32px;
+    height: 32px;
+    font-size: 32px;
   }
 }
 
@@ -67,4 +72,8 @@
   @media (max-width: 599px) {
     top: 56px;
   }
+}
+
+.toolbar-avatar {
+  --avatar-size: 32px;
 }

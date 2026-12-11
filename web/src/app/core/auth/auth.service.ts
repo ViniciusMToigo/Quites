@@ -97,6 +97,41 @@ export class AuthService {
     });
   }
 
+  /** Sets (normalized, see core/pix) or removes (null) the user's Pix key. */
+  updatePixKey(pixKey: string | null): Observable<User> {
+    return this.http
+      .put<User>(`${this.config.authApiUrl}/auth/me/pix-key`, { pixKey })
+      .pipe(tap((user) => this.replaceUser(user)));
+  }
+
+  /** Sets the profile photo (already shrunk), and keeps the session's copy in step. */
+  updatePhoto(photo: Blob): Observable<User> {
+    const form = new FormData();
+    form.append('file', photo, 'photo.jpg');
+    return this.http
+      .put<User>(`${this.config.apiUrl}/me/photo`, form)
+      .pipe(tap((user) => this.replaceUser(user)));
+  }
+
+  removePhoto(): Observable<User> {
+    return this.http
+      .delete<User>(`${this.config.apiUrl}/me/photo`)
+      .pipe(tap((user) => this.replaceUser(user)));
+  }
+
+  /**
+   * Deletes the account for good and ends the session. 400 with a "password" field error when the
+   * password is wrong.
+   */
+  deleteAccount(password: string): Observable<void> {
+    return this.http.post<void>(`${this.config.authApiUrl}/auth/delete-account`, { password }).pipe(
+      tap(() => {
+        this.session.set(null);
+        this.storage.clear();
+      }),
+    );
+  }
+
   logout(): void {
     const session = this.session();
     if (session?.user.isDemo) {

@@ -1,8 +1,10 @@
 using FluentAssertions;
 using FluentValidation;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Quites.Application.Abstractions.Email;
 using Quites.Application.Abstractions.Persistence;
+using Quites.Application.Abstractions.Storage;
 using Quites.Application.Common.Exceptions;
 using Quites.Application.Groups;
 using Quites.Domain.Common;
@@ -23,6 +25,7 @@ public class GroupServiceTests
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IEmailSender _emails = Substitute.For<IEmailSender>();
     private readonly IAppLinks _links = Substitute.For<IAppLinks>();
+    private readonly IFileStorage _receipts = Substitute.For<IFileStorage>();
     private readonly GroupService _sut;
 
     public GroupServiceTests()
@@ -39,7 +42,9 @@ public class GroupServiceTests
             new AddMemberRequestValidator(),
             new TransferOwnershipRequestValidator(),
             _emails,
-            _links);
+            _links,
+            _receipts,
+            NullLogger<GroupService>.Instance);
     }
 
     private Group StoredGroup(User creator, params User[] others)
@@ -478,5 +483,108 @@ public class GroupServiceTests
 
         await act.Should().ThrowAsync<DomainException>();
         group.OwnerUserId.Should().Be(Alice.Id);
+    }
+
+    [Fact]
+    public async Task GetInviteAsync_CreatesTheCodeOnceAndKeepsIt()
+    {
+        var group = StoredGroup(Alice, Bob);
+
+        var first = await _sut.GetInviteAsync(Bob.Id, group.Id, Ct);
+        var second = await _sut.GetInviteAsync(Alice.Id, group.Id, Ct);
+
+        first.Code.Should().HaveLength(Group.InviteCodeLength).And.MatchRegex("^[A-Za-z0-9_-]+$");
+        second.Code.Should().Be(first.Code);
+        await _unitOfWork.Received(1).SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task ResetInviteAsync_ByTheManager_ReplacesTheCode()
+    {
+        var group = StoredGroup(Alice, Bob);
+        var old = (await _sut.GetInviteAsync(Alice.Id, group.Id, Ct)).Code;
+
+        var fresh = await _sut.ResetInviteAsync(Alice.Id, group.Id, Ct);
+
+        fresh.Code.Should().NotBe(old);
+    }
+
+    [Fact]
+    public async Task ResetInviteAsync_BySomeoneElse_IsForbidden()
+    {
+        var group = StoredGroup(Alice, Bob);
+
+        var act = () => _sut.ResetInviteAsync(Bob.Id, group.Id, Ct);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    private Group GroupWithInvite(User creator, params User[] others)
+    {
+        var group = StoredGroup(creator, others);
+        group.ChangeInviteCode("abcdefghijklmnopqrstuv");
+        _groups.GetByInviteCodeAsync("abcdefghijklmnopqrstuv", Ct).Returns(group);
+        return group;
+    }
+
+    [Fact]
+    public async Task JoinAsync_AddsTheUserToTheGroup()
+    {
+        var group = GroupWithInvite(Alice, Bob);
+
+        var preview = await _sut.PreviewInviteAsync(Carol.Id, "abcdefghijklmnopqrstuv", Ct);
+        var result = await _sut.JoinAsync(Carol.Id, "abcdefghijklmnopqrstuv", Ct);
+
+        preview.Should().Be(new InvitePreviewDto(group.Id, "Trip to Floripa", 2, false));
+        group.IsMember(Carol.Id).Should().BeTrue();
+        result.Members.Should().Contain(m => m.Id == Carol.Id);
+        await _unitOfWork.Received(1).SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task JoinAsync_WhenAlreadyAMember_ChangesNothing()
+    {
+        GroupWithInvite(Alice, Bob);
+
+        await _sut.JoinAsync(Bob.Id, "abcdefghijklmnopqrstuv", Ct);
+
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task JoinAsync_WithAWrongCode_ThrowsNotFound()
+    {
+        GroupWithInvite(Alice, Bob);
+
+        var act = () => _sut.JoinAsync(Carol.Id, "zzzzzzzzzzzzzzzzzzzzzz", Ct);
+
+        await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task JoinAsync_AsADemoPerson_ThrowsNotFound()
+    {
+        var group = GroupWithInvite(Alice, Bob);
+        var demo = User.CreateDemo("Alice", "alice.abc@demo.quites.dev", "hash", Guid.NewGuid());
+        _users.GetByIdAsync(demo.Id, Arg.Any<CancellationToken>()).Returns(demo);
+
+        var act = () => _sut.JoinAsync(demo.Id, "abcdefghijklmnopqrstuv", Ct);
+
+        await act.Should().ThrowAsync<NotFoundException>();
+        group.IsMember(demo.Id).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task DeleteAsync_DeletesTheReceiptFilesToo()
+    {
+        var group = StoredGroup(Alice, Bob);
+        var dinner = Expense.Create(group, "Dinner", 90m, Today, Alice.Id);
+        dinner.AttachReceipt("receipts/a/b/c.jpg", "image/jpeg");
+        WithExpenses(group, dinner);
+        _receipts.IsAvailable.Returns(true);
+
+        await _sut.DeleteAsync(Alice.Id, group.Id, Ct);
+
+        await _receipts.Received(1).DeleteAsync("receipts/a/b/c.jpg", Arg.Any<CancellationToken>());
     }
 }

@@ -8,15 +8,21 @@ import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { filter } from 'rxjs';
+import { filter, from, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { errorKey } from '../../core/http/problem-details';
+import { formatPixKey, pixKeyType } from '../../core/pix/pix';
 import { LANGUAGES, LanguageService } from '../../core/i18n/language';
 import { THEME_MODES, ThemeService } from '../../core/theme/theme';
+import { shrinkImage } from '../../core/files/shrink-image';
+import { Avatar } from '../../shared/avatar';
 import { Notifier } from '../../shared/notifier';
 import { ChangePasswordDialog } from './change-password-dialog';
+import { DeleteAccountDialog } from './delete-account-dialog';
+import { PixKeyDialog } from './pix-key-dialog';
 
 /** The user's account, the app's look and language, and logging out. */
+
 @Component({
   selector: 'app-settings-page',
   imports: [
@@ -28,6 +34,7 @@ import { ChangePasswordDialog } from './change-password-dialog';
     MatInputModule,
     MatRadioModule,
     TranslocoPipe,
+    Avatar,
   ],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',
@@ -75,6 +82,57 @@ export class SettingsPage {
       .afterClosed()
       .pipe(filter((changed) => changed === true))
       .subscribe(() => this.notifier.success(this.language.translate('settings.passwordChanged')));
+  }
+
+  /** A new profile photo, shrunk to 512 px first (it is only ever shown small). */
+  protected pickPhoto(input: HTMLInputElement): void {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) {
+      return;
+    }
+    from(shrinkImage(file, 512))
+      .pipe(switchMap((photo) => this.auth.updatePhoto(photo)))
+      .subscribe({
+        next: () => this.notifier.success(this.language.translate('settings.photo.saved')),
+        error: (error: unknown) => this.notifier.error(this.language.translate(errorKey(error))),
+      });
+  }
+
+  protected removePhoto(): void {
+    this.auth.removePhoto().subscribe({
+      next: () => this.notifier.success(this.language.translate('settings.photo.removed')),
+      error: (error: unknown) => this.notifier.error(this.language.translate(errorKey(error))),
+    });
+  }
+
+  protected readonly formatPixKey = formatPixKey;
+  protected readonly pixKeyType = pixKeyType;
+
+  protected editPixKey(current: string | null): void {
+    this.dialog
+      .open<PixKeyDialog, string | null, boolean>(PixKeyDialog, { data: current })
+      .afterClosed()
+      .pipe(filter((saved) => saved === true))
+      .subscribe(() => this.notifier.success(this.language.translate('settings.pix.saved')));
+  }
+
+  protected removePixKey(): void {
+    this.auth.updatePixKey(null).subscribe({
+      next: () => this.notifier.success(this.language.translate('settings.pix.removed')),
+      error: (error: unknown) => this.notifier.error(this.language.translate(errorKey(error))),
+    });
+  }
+
+  protected deleteAccount(): void {
+    this.dialog
+      .open<DeleteAccountDialog, void, boolean>(DeleteAccountDialog)
+      .afterClosed()
+      .pipe(filter((deleted) => deleted === true))
+      .subscribe(() => {
+        this.notifier.success(this.language.translate('settings.deleteAccount.done'));
+        void this.router.navigate(['/login']);
+      });
   }
 
   protected logout(): void {

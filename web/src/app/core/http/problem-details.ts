@@ -11,6 +11,7 @@ const DEFAULT_KEYS: ErrorKeys = {
   404: 'errors.notFound',
   409: 'errors.conflict',
   429: 'errors.tooManyRequests',
+  503: 'errors.unavailable',
 };
 
 /**

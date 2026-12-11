@@ -13,6 +13,8 @@ import { GroupsApi } from '../../core/api/groups-api';
 import { errorKey } from '../../core/http/problem-details';
 
 /** Lists the user's groups and creates new ones (their currency is chosen on the group's page). */
+import { Avatar } from '../../shared/avatar';
+
 @Component({
   selector: 'app-groups-page',
   imports: [
@@ -25,6 +27,7 @@ import { errorKey } from '../../core/http/problem-details';
     MatInputModule,
     MatProgressBarModule,
     TranslocoPipe,
+    Avatar,
   ],
   templateUrl: './groups-page.html',
   styleUrl: './groups-page.scss',

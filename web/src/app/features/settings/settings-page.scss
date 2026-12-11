@@ -46,3 +46,53 @@ mat-radio-group {
   display: flex;
   flex-direction: column;
 }
+
+.hint {
+  margin: 0 0 8px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+
+.pix-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pix-key {
+  overflow-wrap: anywhere;
+
+  &.none {
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.pix-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.delete-account {
+  --mat-button-text-label-text-color: var(--mat-sys-error);
+}
+
+.photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.big-avatar {
+  --avatar-size: 72px;
+}

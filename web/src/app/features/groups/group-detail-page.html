@@ -15,6 +15,10 @@
 } @else if (group.hasValue()) {
   @let current = group.value();
 
+  @if (current.photoId) {
+    <app-cover-photo class="cover" [groupId]="current.id" [photoId]="current.photoId" />
+  }
+
   <header class="page-header">
     <div>
       <h1>{{ current.name }}</h1>
@@ -30,20 +34,42 @@
             : ('common.manyMembers' | transloco: { count: current.members.length })
         }}
       </button>
-      @if (isManager()) {
-        <button
-          mat-icon-button
-          type="button"
-          [matMenuTriggerFor]="groupMenu"
-          [attr.aria-label]="'group.options' | transloco"
-        >
-          <mat-icon>more_vert</mat-icon>
+      <!-- Everyone sees the summary and the export; only the manager the rest. -->
+      <button
+        mat-icon-button
+        type="button"
+        class="group-menu"
+        [matMenuTriggerFor]="groupMenu"
+        [attr.aria-label]="'group.options' | transloco"
+      >
+        <mat-icon>more_vert</mat-icon>
+      </button>
+      <mat-menu #groupMenu="matMenu">
+        <button mat-menu-item type="button" class="open-summary" (click)="openSummary(current)">
+          <mat-icon>donut_small</mat-icon>
+          <span>{{ 'group.summary' | transloco }}</span>
         </button>
-        <mat-menu #groupMenu="matMenu">
+        <button mat-menu-item type="button" class="export-csv" (click)="exportCsv(current)">
+          <mat-icon>table_view</mat-icon>
+          <span>{{ 'group.export' | transloco }}</span>
+        </button>
+        @if (isManager()) {
           <button mat-menu-item type="button" (click)="rename(current)">
             <mat-icon>edit</mat-icon>
             <span>{{ 'group.rename' | transloco }}</span>
           </button>
+          <button mat-menu-item type="button" class="change-cover" (click)="coverInput.click()">
+            <mat-icon>add_photo_alternate</mat-icon>
+            <span>{{
+              (current.photoId ? 'group.coverChange' : 'group.coverAdd') | transloco
+            }}</span>
+          </button>
+          @if (current.photoId) {
+            <button mat-menu-item type="button" (click)="removeCover(current)">
+              <mat-icon>hide_image</mat-icon>
+              <span>{{ 'group.coverRemove' | transloco }}</span>
+            </button>
+          }
           <button mat-menu-item type="button" (click)="changeCurrency(current)">
             <mat-icon>currency_exchange</mat-icon>
             <span>{{ 'group.changeCurrency' | transloco }}</span>
@@ -52,8 +78,15 @@
             <mat-icon>delete</mat-icon>
             <span>{{ 'group.delete' | transloco }}</span>
           </button>
-        </mat-menu>
-      }
+        }
+      </mat-menu>
+      <input
+        #coverInput
+        type="file"
+        accept="image/*"
+        hidden
+        (change)="pickCover(current, coverInput)"
+      />
     </div>
   </header>
 

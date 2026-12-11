@@ -29,6 +29,18 @@ public interface IGroupService
     Task RemoveMemberAsync(Guid currentUserId, Guid groupId, Guid userId, CancellationToken cancellationToken);
 
     /// <summary>Only the manager can hand the group over to another member.</summary>
+    /// <summary>The group's invite code, created the first time it is asked for. Any member can share it.</summary>
+    Task<InviteDto> GetInviteAsync(Guid currentUserId, Guid groupId, CancellationToken cancellationToken);
+
+    /// <summary>A new invite code, so links shared before stop working. Manager only.</summary>
+    Task<InviteDto> ResetInviteAsync(Guid currentUserId, Guid groupId, CancellationToken cancellationToken);
+
+    /// <summary>The group behind an invite code (404 if no group has it).</summary>
+    Task<InvitePreviewDto> PreviewInviteAsync(Guid currentUserId, string code, CancellationToken cancellationToken);
+
+    /// <summary>Joins the group behind an invite code. Joining a group one is already in does nothing.</summary>
+    Task<GroupDto> JoinAsync(Guid currentUserId, string code, CancellationToken cancellationToken);
+
     Task<GroupDto> TransferOwnershipAsync(
         Guid currentUserId, Guid groupId, TransferOwnershipRequest request, CancellationToken cancellationToken);
 }

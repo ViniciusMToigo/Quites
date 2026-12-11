@@ -263,12 +263,38 @@ describe('ExpensesPanel dialog results', () => {
       paidByUserId: ALICE.id,
     };
 
-    await renderWithDialogResult(request);
+    await renderWithDialogResult({ request });
 
     const post = httpTesting.expectOne({ method: 'POST', url: expensesUrl });
     expect(post.request.body).toEqual(request);
     post.flush({ ...request, id: 'e1', groupId: TRIP.id, splitMethod: 'Equal', shares: [] });
     TestBed.tick(); // the list reloads after a successful save
+    httpTesting.expectOne({ method: 'GET', url: expensesUrl }).flush([]);
+    httpTesting.expectOne({ method: 'GET', url: balancesUrl }).flush(noBalances);
+  });
+
+  it('attaches the picked receipt once the expense is saved', async () => {
+    const request = {
+      description: 'Dinner',
+      amount: 90,
+      date: '2026-11-04',
+      paidByUserId: ALICE.id,
+    };
+    const receipt = new File(['%PDF'], 'nota.pdf', { type: 'application/pdf' });
+
+    await renderWithDialogResult({ request, receipt });
+
+    httpTesting
+      .expectOne({ method: 'POST', url: expensesUrl })
+      .flush({ ...request, id: 'e1', groupId: TRIP.id, splitMethod: 'Equal', shares: [] });
+    await new Promise((resolve) => setTimeout(resolve)); // the file is read before upload
+    const upload = httpTesting.expectOne({
+      method: 'PUT',
+      url: `${TEST_CONFIG.apiUrl}/expenses/e1/receipt`,
+    });
+    expect((upload.request.body as FormData).get('file')).toBeInstanceOf(Blob);
+    upload.flush({});
+    TestBed.tick();
     httpTesting.expectOne({ method: 'GET', url: expensesUrl }).flush([]);
     httpTesting.expectOne({ method: 'GET', url: balancesUrl }).flush(noBalances);
   });

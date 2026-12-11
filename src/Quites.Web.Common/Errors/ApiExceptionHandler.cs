@@ -29,6 +29,7 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
             EmailNotConfirmedException => Problem(StatusCodes.Status403Forbidden, EmailNotConfirmedTitle, exception.Message),
             InvalidCodeException => Problem(StatusCodes.Status400BadRequest, "Invalid code", exception.Message),
             EmailDeliveryException => Problem(StatusCodes.Status503ServiceUnavailable, "Email not sent", "We couldn't send the email. Try again in a few minutes."),
+            StorageUnavailableException => Problem(StatusCodes.Status503ServiceUnavailable, "Storage unavailable", "Receipts can't be saved right now. Try again later."),
             UnauthorizedAccessException => Problem(StatusCodes.Status401Unauthorized, "Unauthorized", exception.Message),
             ForbiddenException => Problem(StatusCodes.Status403Forbidden, "Forbidden", exception.Message),
             NotFoundException => Problem(StatusCodes.Status404NotFound, "Not found", exception.Message),

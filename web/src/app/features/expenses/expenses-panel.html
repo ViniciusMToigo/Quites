@@ -93,8 +93,20 @@
                 }}</span>
                 <span class="day-number">{{ expense.date | date: 'dd' }}</span>
               </span>
+              <span
+                class="category"
+                [attr.title]="'categories.' + categoryOf(expense) | transloco"
+                aria-hidden="true"
+              >
+                <mat-icon>{{ categoryIcon(expense) }}</mat-icon>
+              </span>
               <span class="what">
-                <span class="description">{{ expense.description }}</span>
+                <span class="description">
+                  {{ expense.description }}
+                  @if (expense.receiptContentType) {
+                    <mat-icon class="has-receipt" aria-hidden="true">attach_file</mat-icon>
+                  }
+                </span>
                 <span class="paid">{{
                   paidLine(expense, expense.amount | money: group().currency)
                 }}</span>
@@ -136,6 +148,17 @@
                   }
                 </ul>
                 <div class="actions">
+                  @if (expense.receiptContentType) {
+                    <button
+                      mat-button
+                      type="button"
+                      class="view-receipt"
+                      (click)="viewReceipt(expense)"
+                    >
+                      <mat-icon>receipt</mat-icon>
+                      {{ 'expenses.viewReceipt' | transloco }}
+                    </button>
+                  }
                   <button mat-button type="button" (click)="edit(expense)">
                     <mat-icon>edit</mat-icon>
                     {{ 'expenses.edit' | transloco }}

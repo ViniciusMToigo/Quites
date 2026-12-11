@@ -3,13 +3,14 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { APP_CONFIG } from '../config/app-config';
-import { Group, GroupSummary } from '../models/api.models';
+import { Group, GroupSummary, Invite, InvitePreview } from '../models/api.models';
 
 /** Thin, typed wrapper over the /groups endpoints. No state here: components own their state. */
 @Injectable({ providedIn: 'root' })
 export class GroupsApi {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${inject(APP_CONFIG).apiUrl}/groups`;
+  private readonly apiUrl = inject(APP_CONFIG).apiUrl;
+  private readonly baseUrl = `${this.apiUrl}/groups`;
   private readonly document = inject(DOCUMENT);
 
   listMine(): Observable<GroupSummary[]> {
@@ -58,5 +59,25 @@ export class GroupsApi {
   /** Hands the group over to another member. Manager only. */
   transferOwnership(groupId: string, userId: string): Observable<Group> {
     return this.http.put<Group>(`${this.baseUrl}/${groupId}/owner`, { userId });
+  }
+
+  /** The group's invite code (created the first time). Any member can share it. */
+  invite(groupId: string): Observable<Invite> {
+    return this.http.get<Invite>(`${this.baseUrl}/${groupId}/invite`);
+  }
+
+  /** A new invite code, so links shared before stop working. Manager only. */
+  resetInvite(groupId: string): Observable<Invite> {
+    return this.http.post<Invite>(`${this.baseUrl}/${groupId}/invite`, null);
+  }
+
+  /** The group behind an invite code (404 if the link is wrong or was replaced). */
+  previewInvite(code: string): Observable<InvitePreview> {
+    return this.http.get<InvitePreview>(`${this.apiUrl}/invites/${encodeURIComponent(code)}`);
+  }
+
+  /** Joins the group behind an invite code. */
+  join(code: string): Observable<Group> {
+    return this.http.post<Group>(`${this.apiUrl}/invites/${encodeURIComponent(code)}/join`, null);
   }
 }

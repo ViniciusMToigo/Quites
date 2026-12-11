@@ -7,6 +7,7 @@ import { ALICE, BOB, TEST_CONFIG, TRIP } from '../../../testing/test-config';
 import { APP_CONFIG } from '../../core/config/app-config';
 import { GroupBalances, Settlement } from '../../core/models/api.models';
 import { BalancesPanel } from './balances-panel';
+import { PixDialog, PixDialogData } from './pix-dialog';
 import { SettlementDialogData } from './settlement-dialog';
 
 describe('BalancesPanel', () => {
@@ -121,5 +122,41 @@ describe('BalancesPanel', () => {
     const payment = element.querySelector('.payment')!.textContent!.replace(/\s+/g, ' ');
     expect(payment).toContain('Bob paid Alice');
     expect(payment).toContain('R$10.00');
+  });
+  it('offers paying with Pix only where the API sent a key, and records the payment once paid', async () => {
+    const withPix: GroupBalances = {
+      ...bobOwesAlice,
+      suggestedTransfers: [{ ...bobOwesAlice.suggestedTransfers[0], toPixKey: '+5511987654321' }],
+    };
+    const { fixture, element } = await renderWith(withPix);
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(true),
+    } as never);
+
+    element.querySelector<HTMLButtonElement>('.pay-pix')!.click();
+
+    expect(open.mock.calls[0][0]).toBe(PixDialog);
+    expect(open.mock.calls[0][1]!.data as PixDialogData).toEqual({
+      name: 'Alice',
+      pixKey: '+5511987654321',
+      amount: 30,
+    });
+    const request = httpTesting.expectOne({ method: 'POST', url: settlementsUrl });
+    expect(request.request.body).toMatchObject({
+      fromUserId: BOB.id,
+      toUserId: ALICE.id,
+      amount: 30,
+    });
+    request.flush({ id: 's1', groupId: TRIP.id, ...request.request.body });
+    TestBed.tick();
+    httpTesting.expectOne(balancesUrl).flush({ ...bobOwesAlice, suggestedTransfers: [] });
+    httpTesting.expectOne(settlementsUrl).flush([]);
+    await fixture.whenStable();
+  });
+
+  it('has no Pix button without a key', async () => {
+    const { element } = await renderWith(bobOwesAlice);
+
+    expect(element.querySelector('.pay-pix')).toBeNull();
   });
 });

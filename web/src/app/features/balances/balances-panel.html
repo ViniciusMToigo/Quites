@@ -33,10 +33,23 @@
             </span>
             <span class="person">{{ transfer.toName }}</span>
             <span class="amount">{{ transfer.amount | money: group().currency }}</span>
-            <button mat-button type="button" class="mark-paid" (click)="markPaid(transfer)">
-              <mat-icon>check</mat-icon>
-              {{ 'balances.markPaid' | transloco }}
-            </button>
+            <span class="transfer-actions">
+              @if (transfer.toPixKey) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  class="pay-pix"
+                  (click)="payWithPix(transfer)"
+                >
+                  <mat-icon>qr_code_2</mat-icon>
+                  {{ 'balances.payWithPix' | transloco }}
+                </button>
+              }
+              <button mat-button type="button" class="mark-paid" (click)="markPaid(transfer)">
+                <mat-icon>check</mat-icon>
+                {{ 'balances.markPaid' | transloco }}
+              </button>
+            </span>
           </li>
         }
       </ul>

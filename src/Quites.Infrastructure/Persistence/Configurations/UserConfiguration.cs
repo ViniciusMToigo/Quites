@@ -14,6 +14,8 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.Name).HasMaxLength(User.MaxNameLength).IsRequired();
         builder.Property(u => u.Email).HasMaxLength(User.MaxEmailLength).IsRequired();
         builder.Property(u => u.PasswordHash).HasMaxLength(256).IsRequired();
+        builder.Property(u => u.PixKey).HasMaxLength(PixKeys.MaxLength);
+        builder.Property(u => u.PhotoKey).HasMaxLength(300);
 
         // The real guarantee that e-mails are unique (the application check alone can race).
         builder.HasIndex(u => u.Email).IsUnique();

@@ -7,16 +7,19 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { Observable, filter, switchMap } from 'rxjs';
+import { Observable, catchError, filter, from, of, switchMap, map } from 'rxjs';
 import { ExpensesApi } from '../../core/api/expenses-api';
 import { AuthService } from '../../core/auth/auth.service';
+import { categoryIcon, categoryOf } from '../../core/categories/categories';
+import { shrinkImage } from '../../core/files/shrink-image';
 import { errorKey } from '../../core/http/problem-details';
 import { LanguageService } from '../../core/i18n/language';
 import { MoneyPipe } from '../../core/i18n/money.pipe';
 import { Expense, ExpenseRequest, Group } from '../../core/models/api.models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
 import { BalancesDialog } from '../balances/balances-dialog';
-import { ExpenseDialog, ExpenseDialogData } from './expense-dialog';
+import { ExpenseDialog, ExpenseDialogData, ExpenseDialogResult } from './expense-dialog';
+import { ReceiptDialog } from './receipt-dialog';
 import { Notifier } from '../../shared/notifier';
 
 /** The group's expenses: list, add, edit and delete. */
@@ -191,6 +194,13 @@ export class ExpensesPanel {
     return everyone ? null : { key: 'expenses.splitBy.Some', count: expense.shares.length };
   }
 
+  protected readonly categoryIcon = (expense: Expense) => categoryIcon(categoryOf(expense));
+  protected readonly categoryOf = categoryOf;
+
+  protected viewReceipt(expense: Expense): void {
+    this.dialog.open(ReceiptDialog, { data: expense, autoFocus: false, maxWidth: '95vw' });
+  }
+
   protected add(): void {
     if (!this.group().currency) {
       return;
@@ -244,19 +254,49 @@ export class ExpensesPanel {
     };
 
     this.dialog
-      .open<ExpenseDialog, ExpenseDialogData, ExpenseRequest>(ExpenseDialog, { data })
+      .open<ExpenseDialog, ExpenseDialogData, ExpenseDialogResult>(ExpenseDialog, { data })
       .afterClosed()
       .pipe(
-        // Cancel closes with '' (mat-dialog-close has no value) and Escape with undefined: only a real request goes on.
+        // Cancel closes with '' (mat-dialog-close has no value) and Escape with undefined: only a real result goes on.
         filter(
-          (request): request is ExpenseRequest => typeof request === 'object' && request !== null,
+          (result): result is ExpenseDialogResult => typeof result === 'object' && result !== null,
         ),
-        switchMap(send),
+        switchMap((result) =>
+          send(result.request).pipe(
+            // Then the receipt, which needs the expense's id. If only that fails, the expense is
+            // still saved: say so rather than reporting the whole thing as failed.
+            switchMap((saved) => this.saveReceipt(saved, result.receipt)),
+          ),
+        ),
       )
       .subscribe({
-        next: () => this.done(successKey),
+        next: (receiptSaved) => {
+          this.done(successKey);
+          if (!receiptSaved) {
+            this.notifier.error(this.language.translate('expenses.receiptFailed'));
+          }
+        },
         error: (error: unknown) => this.showError(error),
       });
+  }
+
+  /** Attaches (photos shrunk first) or removes the receipt. Emits whether that worked. */
+  private saveReceipt(expense: Expense, receipt: File | null | undefined): Observable<boolean> {
+    if (receipt === undefined) {
+      return of(true);
+    }
+    const request =
+      receipt === null
+        ? this.expensesApi.removeReceipt(expense.id)
+        : from(shrinkImage(receipt)).pipe(
+            switchMap((file) =>
+              this.expensesApi.attachReceipt(expense.id, file, receipt.name || 'receipt'),
+            ),
+          );
+    return request.pipe(
+      map(() => true),
+      catchError(() => of(false)),
+    );
   }
 
   private done(key: string): void {

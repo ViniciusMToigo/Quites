@@ -15,7 +15,11 @@
       [attr.aria-label]="'settings.title' | transloco"
       [matTooltip]="'settings.title' | transloco"
     >
-      <mat-icon>account_circle</mat-icon>
+      @if (user.photoId) {
+        <app-avatar class="toolbar-avatar" [path]="'users/' + user.id" [photoId]="user.photoId" />
+      } @else {
+        <mat-icon>account_circle</mat-icon>
+      }
       <span class="user-name">{{ user.name }}</span>
     </a>
   } @else {

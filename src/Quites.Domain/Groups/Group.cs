@@ -28,6 +28,36 @@ public sealed class Group : Entity
 
     public IReadOnlyCollection<GroupMember> Members => _members.AsReadOnly();
 
+    /// <summary>Where the cover photo is stored (see the file storage), or null without one.</summary>
+    public string? PhotoKey { get; private set; }
+
+    /// <summary>Sets (or removes, with null) the cover photo. Returns the replaced one's key, to delete the file.</summary>
+    public string? ChangePhoto(string? key)
+    {
+        var previous = PhotoKey;
+        PhotoKey = key is null ? null : Guard.RequiredText(key, 300, "photo key");
+        return previous;
+    }
+
+    public const int InviteCodeLength = 22;
+
+    /// <summary>
+    /// The secret part of the group's invite link: whoever opens the link (and has an account) joins.
+    /// Null until a member first shares the link; changing it makes the old link stop working.
+    /// </summary>
+    public string? InviteCode { get; private set; }
+
+    /// <summary>Sets a new invite code (random, made by the caller), so older links stop working.</summary>
+    public void ChangeInviteCode(string code)
+    {
+        if (string.IsNullOrWhiteSpace(code) || code.Length != InviteCodeLength)
+        {
+            throw new DomainException("An invite code must be 22 characters long.");
+        }
+
+        InviteCode = code;
+    }
+
     /// <summary>Creates a group. The creator becomes its first member and its manager.</summary>
     public static Group Create(string name, Guid createdByUserId, string? currency = null)
     {

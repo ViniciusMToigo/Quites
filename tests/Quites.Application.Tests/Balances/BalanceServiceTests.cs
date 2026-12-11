@@ -6,6 +6,7 @@ using Quites.Application.Common.Exceptions;
 using Quites.Domain.Expenses;
 using Quites.Domain.Groups;
 using Quites.Domain.Settlements;
+using Quites.Domain.Users;
 using static Quites.Application.Tests.TestData;
 
 namespace Quites.Application.Tests.Balances;
@@ -81,5 +82,46 @@ public class BalanceServiceTests
         result.Balances.Single(b => b.UserId == Bob.Id).Amount.Should().Be(0m);
         result.SuggestedTransfers.Should().ContainSingle()
             .Which.Should().BeEquivalentTo(new TransferDto(Carol.Id, "Carol", Alice.Id, "Alice", 30m));
+    }
+
+    /// <summary>Paula is owed 30 by Bob and by Carol in a group in reais, and has a Pix key.</summary>
+    private async Task<GroupBalancesDto> PaulaIsOwed(Guid viewerId, string currency = "BRL")
+    {
+        var paula = User.Create("Paula", "paula@example.com", "hash");
+        paula.ChangePixKey("paula@example.com");
+        _users.Add(paula); // the fake repository resolves users added to it
+
+        var group = Group.Create("Trip", paula.Id, currency);
+        group.AddMember(Bob.Id);
+        group.AddMember(Carol.Id);
+        _groups.GetByIdAsync(group.Id, Ct).Returns(group);
+        _expenses.GetByGroupAsync(group.Id, Ct).Returns(new[] { Expense.Create(group, "Dinner", 90m, Today, paula.Id) });
+
+        return await _sut.GetAsync(viewerId == Guid.Empty ? paula.Id : viewerId, group.Id, Ct);
+    }
+
+    [Fact]
+    public async Task GetAsync_ShowsThePixKeyOnlyOnTheViewersOwnPayments()
+    {
+        var result = await PaulaIsOwed(Bob.Id);
+
+        result.SuggestedTransfers.Single(t => t.FromUserId == Bob.Id).ToPixKey.Should().Be("paula@example.com");
+        result.SuggestedTransfers.Single(t => t.FromUserId == Carol.Id).ToPixKey.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetAsync_HidesThePixKeyFromThePersonWhoIsOwed()
+    {
+        var result = await PaulaIsOwed(Guid.Empty);
+
+        result.SuggestedTransfers.Should().OnlyContain(t => t.ToPixKey == null);
+    }
+
+    [Fact]
+    public async Task GetAsync_HidesThePixKeyInGroupsNotInReais()
+    {
+        var result = await PaulaIsOwed(Bob.Id, "USD");
+
+        result.SuggestedTransfers.Should().OnlyContain(t => t.ToPixKey == null);
     }
 }

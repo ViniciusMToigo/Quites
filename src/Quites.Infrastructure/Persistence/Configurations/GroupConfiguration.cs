@@ -15,6 +15,10 @@ internal sealed class GroupConfiguration : IEntityTypeConfiguration<Group>
         builder.Property(g => g.Name).HasMaxLength(Group.MaxNameLength).IsRequired();
         // Null until the members choose it.
         builder.Property(g => g.Currency).HasMaxLength(3).IsFixedLength();
+        builder.Property(g => g.InviteCode).HasMaxLength(Group.InviteCodeLength);
+        builder.Property(g => g.PhotoKey).HasMaxLength(300);
+        // Opening an invite link looks the group up by its code.
+        builder.HasIndex(g => g.InviteCode).IsUnique();
 
         // A user who manages groups can't be deleted out from under them.
         builder.HasOne<User>()

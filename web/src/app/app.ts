@@ -15,6 +15,8 @@ import { ThemeService } from './core/theme/theme';
  * App shell: top bar with the link to the settings (or the language menu when logged out), and the routed page below. In the mobile app, the
  * opening animation plays on top of it at launch.
  */
+import { Avatar } from './shared/avatar';
+
 @Component({
   selector: 'app-root',
   imports: [
@@ -27,6 +29,7 @@ import { ThemeService } from './core/theme/theme';
     MatTooltipModule,
     TranslocoPipe,
     OpeningAnimation,
+    Avatar,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',

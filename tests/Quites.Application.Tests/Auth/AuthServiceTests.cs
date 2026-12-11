@@ -40,7 +40,7 @@ public class AuthServiceTests
             new EmailCodes(_codes, _unitOfWork, _emails, _clock),
             new RegisterRequestValidator(), new LoginRequestValidator(), new VerifyEmailRequestValidator(),
             new EmailRequestValidator(), new ResetPasswordRequestValidator(), new UpdateProfileRequestValidator(),
-            new ChangePasswordRequestValidator());
+            new ChangePasswordRequestValidator(), new UpdatePixKeyRequestValidator());
     }
 
     private User StoredAlice(bool confirmed)
@@ -431,6 +431,40 @@ public class AuthServiceTests
         var act = () => _sut.ChangePasswordAsync(demo.Id, new ChangePasswordRequest("Passw0rd!", "N3wPassword"), Ct);
 
         await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task UpdatePixKeyAsync_WithAValidKey_SavesItAndReturnsIt()
+    {
+        var alice = ConfirmedAlice();
+        _users.GetByIdAsync(alice.Id, Ct).Returns(alice);
+
+        var result = await _sut.UpdatePixKeyAsync(alice.Id, new UpdatePixKeyRequest("+5511987654321"), Ct);
+
+        alice.PixKey.Should().Be("+5511987654321");
+        result.PixKey.Should().Be("+5511987654321");
+        await _unitOfWork.Received().SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task UpdatePixKeyAsync_WithAnEmptyKey_RemovesIt()
+    {
+        var alice = ConfirmedAlice();
+        alice.ChangePixKey("alice@example.com");
+        _users.GetByIdAsync(alice.Id, Ct).Returns(alice);
+
+        await _sut.UpdatePixKeyAsync(alice.Id, new UpdatePixKeyRequest(""), Ct);
+
+        alice.PixKey.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task UpdatePixKeyAsync_WithAnInvalidKey_ThrowsValidation()
+    {
+        var act = () => _sut.UpdatePixKeyAsync(Guid.NewGuid(), new UpdatePixKeyRequest("12345678900"), Ct);
+
+        await act.Should().ThrowAsync<ValidationException>();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }
 

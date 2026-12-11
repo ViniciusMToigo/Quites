@@ -5,9 +5,15 @@ namespace Quites.Application.Expenses;
 /// <summary>
 /// Used for both creating and updating an expense. Without <see cref="Split"/>, the expense is divided
 /// equally among all current members of the group.
+/// Category: one of ExpenseCategories.All, or null to let the app work it out from the description.
 /// </summary>
 public sealed record ExpenseRequest(
-    string Description, decimal Amount, DateOnly Date, Guid PaidByUserId, ExpenseSplitRequest? Split = null)
+    string Description,
+    decimal Amount,
+    DateOnly Date,
+    Guid PaidByUserId,
+    ExpenseSplitRequest? Split = null,
+    string? Category = null)
 {
     public ExpenseSplit? ToSplit() =>
         Split is null
@@ -29,6 +35,10 @@ public sealed record SplitPartRequest(Guid UserId, decimal? Value = null);
 /// <summary>Value: what was entered for this person (see <see cref="SplitPartRequest"/>), null for Equal.</summary>
 public sealed record ExpenseShareDto(Guid UserId, decimal Amount, decimal? Value);
 
+/// <summary>
+/// Category: chosen by hand, or null (the app works it out from the description).
+/// ReceiptContentType: the attached receipt's media type, null without a receipt.
+/// </summary>
 public sealed record ExpenseDto(
     Guid Id,
     Guid GroupId,
@@ -37,7 +47,9 @@ public sealed record ExpenseDto(
     DateOnly Date,
     Guid PaidByUserId,
     SplitMethod SplitMethod,
-    IReadOnlyList<ExpenseShareDto> Shares)
+    IReadOnlyList<ExpenseShareDto> Shares,
+    string? Category = null,
+    string? ReceiptContentType = null)
 {
     public static ExpenseDto From(Expense expense)
     {
@@ -54,6 +66,8 @@ public sealed record ExpenseDto(
             expense.Shares
                 .OrderBy(s => s.UserId)
                 .Select(s => new ExpenseShareDto(s.UserId, s.Amount, s.Value))
-                .ToList());
+                .ToList(),
+            expense.Category,
+            expense.ReceiptContentType);
     }
 }

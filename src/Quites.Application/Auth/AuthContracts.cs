@@ -21,3 +21,9 @@ public sealed record ResetPasswordRequest(string Email, string Code, string NewP
 public sealed record UpdateProfileRequest(string Name);
 
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
+/// <summary>PixKey: normalized (see PixKeys), or null/empty to remove it.</summary>
+public sealed record UpdatePixKeyRequest(string? PixKey);
+
+/// <summary>The current password, to confirm it is really them.</summary>
+public sealed record DeleteAccountRequest(string Password);

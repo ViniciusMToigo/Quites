@@ -5,4 +5,5 @@
 export const environment = {
   authApiUrl: 'https://quites-auth.onrender.com/api',
   apiUrl: 'https://quites-api.onrender.com/api',
+  webUrl: 'https://quites-web.onrender.com',
 };

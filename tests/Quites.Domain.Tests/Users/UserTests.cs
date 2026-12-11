@@ -116,4 +116,63 @@ public class UserTests
         user.ChangePasswordHash("hash");
         user.IsInvited.Should().BeFalse();
     }
+
+    [Fact]
+    public void ChangePixKey_SetsAndRemovesTheKey()
+    {
+        var user = User.Create("Alice", "alice@example.com", "hash");
+
+        user.ChangePixKey("+5511987654321");
+        user.PixKey.Should().Be("+5511987654321");
+
+        user.ChangePixKey(null);
+        user.PixKey.Should().BeNull();
+    }
+
+    [Fact]
+    public void ChangePixKey_WithAnInvalidKey_Throws()
+    {
+        var user = User.Create("Alice", "alice@example.com", "hash");
+
+        var act = () => user.ChangePixKey("12345");
+
+        act.Should().Throw<DomainException>().WithMessage("*Pix*");
+    }
+
+    [Fact]
+    public void Delete_KeepsOnlyTheNameAndFreesTheEmail()
+    {
+        var user = User.Create("Alice", "alice@example.com", "hash");
+        user.ChangePixKey("alice@example.com");
+
+        user.Delete();
+
+        user.IsDeleted.Should().BeTrue();
+        user.Name.Should().Be("Alice");
+        user.Email.Should().NotBe("alice@example.com").And.EndWith(".invalid");
+        user.PasswordHash.Should().BeEmpty();
+        user.PixKey.Should().BeNull();
+        user.IsInvited.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Delete_ForADemoPerson_Throws()
+    {
+        var user = User.CreateDemo("Alice", "alice.abc@demo.quites.dev", "hash", Guid.NewGuid());
+
+        var act = () => user.Delete();
+
+        act.Should().Throw<DomainException>();
+    }
+
+    [Fact]
+    public void ChangePhoto_ReturnsThePreviousOneToDelete()
+    {
+        var user = User.Create("Alice", "alice@example.com", "hash");
+
+        user.ChangePhoto("photos/users/1.jpg").Should().BeNull();
+        user.ChangePhoto("photos/users/2.jpg").Should().Be("photos/users/1.jpg");
+        user.ChangePhoto(null).Should().Be("photos/users/2.jpg");
+        user.PhotoKey.Should().BeNull();
+    }
 }

@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 
 # Files saved by the Claude desktop app
 Claude outputs/
+
+# Receipts and photos uploaded while developing without an R2 bucket
+.local-files/

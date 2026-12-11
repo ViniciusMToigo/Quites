@@ -53,6 +53,10 @@ public sealed class DemoSandbox(QuitesDbContext db, IPasswordHasher passwordHash
         var alice = Person("Alice");
         var bob = Person("Bob");
         var carol = Person("Carol");
+
+        // Made-up random keys, so the demo shows "Pay with Pix" where Alice owes Bob or Carol.
+        bob.ChangePixKey(Guid.NewGuid().ToString());
+        carol.ChangePixKey(Guid.NewGuid().ToString());
         db.Users.AddRange(alice, bob, carol);
         AddDemoGroups(alice, bob, carol);
 
@@ -119,6 +123,8 @@ public sealed class DemoSandbox(QuitesDbContext db, IPasswordHasher passwordHash
             // Custom splits: only some of the group, and a split by percentage.
             Expense.Create(trip, "Boat tour", 300.00m, today.AddDays(-6), bob.Id,
                 ExpenseSplit.EqualAmong([alice.Id, bob.Id])),
+            // Bob paid the rent, so here Alice owes him and the demo shows "Pay with Pix".
+            Expense.Create(apartment, "Rent", 1500.00m, today.AddDays(-4), bob.Id),
             Expense.Create(apartment, "Internet bill", 120.00m, today.AddDays(-3), bob.Id),
             Expense.Create(apartment, "Electricity bill", 250.00m, today.AddDays(-2), alice.Id,
                 new ExpenseSplit(SplitMethod.Percentage, [new SplitPart(alice.Id, 40m), new SplitPart(bob.Id, 60m)])),

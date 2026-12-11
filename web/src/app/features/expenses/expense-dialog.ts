@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatIconModule } from '@angular/material/icon';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -12,7 +13,14 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LanguageService } from '../../core/i18n/language';
 import { currencyDigits, currencySymbol } from '../../core/i18n/currencies';
 import { maxDecimals } from '../../shared/money-validators';
-import { Expense, ExpenseRequest, SplitMethod, User } from '../../core/models/api.models';
+import { CATEGORIES, categoryIcon, detectCategory } from '../../core/categories/categories';
+import {
+  Expense,
+  ExpenseCategory,
+  ExpenseRequest,
+  SplitMethod,
+  User,
+} from '../../core/models/api.models';
 import { previewSplit, SplitProblem, SplitRow } from './split';
 
 /** Same limit as the API. */
@@ -29,7 +37,19 @@ export interface ExpenseDialogData {
   defaultPayerId: string;
 }
 
-/** Add/edit form for an expense. Closes with the ExpenseRequest to send, or nothing if cancelled. */
+/** Same limit as the API. */
+export const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
+
+/**
+ * What the dialog closes with: the expense to send, and what to do with the receipt once it is saved:
+ * a new file to attach, null to remove the current one, undefined to leave it as it is.
+ */
+export interface ExpenseDialogResult {
+  request: ExpenseRequest;
+  receipt?: File | null;
+}
+
+/** Add/edit form for an expense. Closes with an ExpenseDialogResult, or nothing if cancelled. */
 @Component({
   selector: 'app-expense-dialog',
   imports: [
@@ -38,6 +58,7 @@ export interface ExpenseDialogData {
     MatButtonModule,
     MatCheckboxModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
     MatSelectModule,
     TranslocoPipe,
@@ -46,7 +67,7 @@ export interface ExpenseDialogData {
   styleUrl: './expense-dialog.scss',
 })
 export class ExpenseDialog {
-  private readonly dialogRef = inject(MatDialogRef<ExpenseDialog, ExpenseRequest>);
+  private readonly dialogRef = inject(MatDialogRef<ExpenseDialog, ExpenseDialogResult>);
   protected readonly data = inject<ExpenseDialogData>(MAT_DIALOG_DATA);
   protected readonly isEdit = this.data.expense !== undefined;
 
@@ -81,6 +102,50 @@ export class ExpenseDialog {
       Validators.required,
     ],
   });
+
+  protected readonly categories = CATEGORIES;
+  protected readonly categoryIcon = categoryIcon;
+  /**
+   * The category picked by hand, or null while the app picks it from the description (it then
+   * follows what is typed). An expense saved with a hand-picked category keeps it.
+   */
+  protected readonly chosenCategory = signal<ExpenseCategory | null>(
+    this.data.expense?.category ?? null,
+  );
+  private readonly description = toSignal(this.form.controls.description.valueChanges, {
+    initialValue: this.form.controls.description.value,
+  });
+  protected readonly category = computed(
+    () => this.chosenCategory() ?? detectCategory(this.description() ?? ''),
+  );
+
+  /** A new file picked to attach, or null when the current receipt is to be removed. */
+  protected readonly newReceipt = signal<File | null | undefined>(undefined);
+  protected readonly receiptTooBig = signal(false);
+  /** Whether the expense will have a receipt once saved. */
+  protected readonly hasReceipt = computed(() => {
+    const pick = this.newReceipt();
+    return pick === undefined ? !!this.data.expense?.receiptContentType : pick !== null;
+  });
+
+  protected pickReceipt(input: HTMLInputElement): void {
+    const file = input.files?.[0];
+    input.value = ''; // so picking the same file again still fires
+    if (!file) {
+      return;
+    }
+    // Photos are shrunk before upload, so only a big PDF can really be too big.
+    const tooBig = file.type === 'application/pdf' && file.size > MAX_RECEIPT_BYTES;
+    this.receiptTooBig.set(tooBig);
+    if (!tooBig) {
+      this.newReceipt.set(file);
+    }
+  }
+
+  protected removeReceipt(): void {
+    this.receiptTooBig.set(false);
+    this.newReceipt.set(this.data.expense?.receiptContentType ? null : undefined);
+  }
 
   protected readonly methods = SPLIT_METHODS;
   protected readonly method = signal<SplitMethod>(this.data.expense?.splitMethod ?? 'Equal');
@@ -211,18 +276,24 @@ export class ExpenseDialog {
     const value = this.form.getRawValue();
     const method = this.method();
     this.dialogRef.close({
-      description: value.description!.trim(),
-      amount: Number(value.amount),
-      date: value.date!,
-      paidByUserId: value.paidByUserId!,
-      split: {
-        method,
-        participants: this.rows()
-          .filter((row) => row.included)
-          .map((row) =>
-            method === 'Equal' ? { userId: row.userId } : { userId: row.userId, value: row.value! },
-          ),
+      request: {
+        description: value.description!.trim(),
+        amount: Number(value.amount),
+        date: value.date!,
+        paidByUserId: value.paidByUserId!,
+        split: {
+          method,
+          participants: this.rows()
+            .filter((row) => row.included)
+            .map((row) =>
+              method === 'Equal'
+                ? { userId: row.userId }
+                : { userId: row.userId, value: row.value! },
+            ),
+        },
+        category: this.chosenCategory(),
       },
+      receipt: this.newReceipt(),
     });
   }
 }

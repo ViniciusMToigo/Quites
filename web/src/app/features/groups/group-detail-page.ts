@@ -8,7 +8,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { filter, switchMap } from 'rxjs';
+import { filter, from, switchMap } from 'rxjs';
 import { GroupsApi } from '../../core/api/groups-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { errorKey } from '../../core/http/problem-details';
@@ -22,6 +22,16 @@ import { MembersDialog, MembersDialogData } from './members-dialog';
 import { Notifier } from '../../shared/notifier';
 
 /** One group: its expenses; the members and the balances open in dialogs. */
+import { ExpensesApi } from '../../core/api/expenses-api';
+import { Sharing } from '../../core/files/sharing';
+import { csvFileName, expensesCsv } from '../summary/expenses-csv';
+import { SummaryDialog } from '../summary/summary-dialog';
+import { todayIso } from '../expenses/expense-dialog';
+
+import { PhotosApi } from '../../core/api/photos-api';
+import { shrinkImage } from '../../core/files/shrink-image';
+import { CoverPhoto } from '../../shared/cover-photo';
+
 @Component({
   selector: 'app-group-detail-page',
   imports: [
@@ -32,6 +42,7 @@ import { Notifier } from '../../shared/notifier';
     MatProgressBarModule,
     TranslocoPipe,
     ExpensesPanel,
+    CoverPhoto,
   ],
   templateUrl: './group-detail-page.html',
   styleUrl: './group-detail-page.scss',
@@ -43,6 +54,9 @@ export class GroupDetailPage {
   private readonly notifier = inject(Notifier);
   private readonly router = inject(Router);
   private readonly language = inject(LanguageService);
+  private readonly expensesApi = inject(ExpensesApi);
+  private readonly sharing = inject(Sharing);
+  private readonly photosApi = inject(PhotosApi);
 
   /** The :groupId route parameter, bound by withComponentInputBinding. */
   readonly groupId = input.required<string>();
@@ -85,6 +99,62 @@ export class GroupDetailPage {
   protected onLeft(): void {
     this.notify('members.leftGroup');
     void this.router.navigate(['/groups']);
+  }
+
+  protected openSummary(group: Group): void {
+    this.dialog.open(SummaryDialog, { data: group, autoFocus: false, maxWidth: '95vw' });
+  }
+
+  /** Downloads (or, in the app, shares) the group's expenses as a spreadsheet. */
+  protected exportCsv(group: Group): void {
+    this.expensesApi.list(group.id).subscribe({
+      next: async (expenses) => {
+        const csv = expensesCsv(expenses, group.members, {
+          locale: this.language.locale(),
+          currency: group.currency ?? '',
+          t: (key, params) => this.language.translate(key, params),
+          formerMember: this.language.translate('expenses.formerMember'),
+        });
+        try {
+          await this.sharing.saveFile(
+            new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+            csvFileName(group.name, todayIso()),
+          );
+          this.notify('group.exported');
+        } catch (error) {
+          this.showError(error);
+        }
+      },
+      error: (error: unknown) => this.showError(error),
+    });
+  }
+
+  /** A new cover photo, shrunk first. Manager only. */
+  protected pickCover(group: Group, input: HTMLInputElement): void {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) {
+      return;
+    }
+    from(shrinkImage(file))
+      .pipe(switchMap((photo) => this.photosApi.setGroup(group.id, photo)))
+      .subscribe({
+        next: () => {
+          this.group.reload();
+          this.notify('group.coverSaved');
+        },
+        error: (error: unknown) => this.showError(error),
+      });
+  }
+
+  protected removeCover(group: Group): void {
+    this.photosApi.removeGroup(group.id).subscribe({
+      next: () => {
+        this.group.reload();
+        this.notify('group.coverRemoved');
+      },
+      error: (error: unknown) => this.showError(error),
+    });
   }
 
   protected rename(group: Group): void {

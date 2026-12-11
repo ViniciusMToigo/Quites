@@ -9,6 +9,8 @@ using Quites.Infrastructure.Email;
 using Quites.Infrastructure.Persistence;
 using Quites.Infrastructure.Persistence.Repositories;
 using Quites.Infrastructure.Security;
+using Quites.Infrastructure.Storage;
+using Quites.Application.Abstractions.Storage;
 
 namespace Quites.Infrastructure;
 
@@ -41,6 +43,7 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         services.AddEmail(configuration);
+        services.AddFileStorage(configuration);
 
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<ITokenService, TokenService>();
@@ -67,6 +70,27 @@ public static class DependencyInjection
                 client.BaseAddress = new Uri(BrevoEmailSender.BaseAddress);
                 client.Timeout = TimeSpan.FromSeconds(15);
             });
+        }
+    }
+
+    /// <summary>Cloudflare R2 when its keys are configured, else a local folder if set, else none.</summary>
+    private static void AddFileStorage(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(FileStorageOptions.SectionName);
+        services.AddOptions<FileStorageOptions>().Bind(section);
+        var options = section.Get<FileStorageOptions>() ?? new FileStorageOptions();
+
+        if (options.HasR2)
+        {
+            services.AddSingleton<IFileStorage, R2FileStorage>();
+        }
+        else if (!string.IsNullOrWhiteSpace(options.LocalPath))
+        {
+            services.AddSingleton<IFileStorage, LocalFileStorage>();
+        }
+        else
+        {
+            services.AddSingleton<IFileStorage, UnavailableFileStorage>();
         }
     }
 

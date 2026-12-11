@@ -62,6 +62,60 @@
         </mat-select>
       </mat-form-field>
 
+      <mat-form-field class="category">
+        <mat-label>{{ 'expenses.dialog.category' | transloco }}</mat-label>
+        <mat-icon matPrefix>{{ categoryIcon(category()) }}</mat-icon>
+        <mat-select [value]="category()" (selectionChange)="chosenCategory.set($event.value)">
+          @for (option of categories; track option.code) {
+            <mat-option [value]="option.code">
+              <mat-icon>{{ option.icon }}</mat-icon>
+              {{ 'categories.' + option.code | transloco }}
+            </mat-option>
+          }
+        </mat-select>
+        @if (chosenCategory() === null) {
+          <mat-hint>{{ 'expenses.dialog.categoryAuto' | transloco }}</mat-hint>
+        }
+      </mat-form-field>
+
+      <div class="receipt">
+        <input
+          #receiptInput
+          type="file"
+          accept="image/*,application/pdf"
+          hidden
+          (change)="pickReceipt(receiptInput)"
+        />
+        @if (hasReceipt()) {
+          <mat-icon class="receipt-icon" aria-hidden="true">receipt</mat-icon>
+          <span class="receipt-name">{{
+            newReceipt()?.name ?? ('expenses.dialog.receiptKept' | transloco)
+          }}</span>
+          <button mat-button type="button" (click)="receiptInput.click()">
+            {{ 'expenses.dialog.changeReceipt' | transloco }}
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            class="remove-receipt"
+            (click)="removeReceipt()"
+            [attr.aria-label]="'expenses.dialog.removeReceipt' | transloco"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        } @else {
+          <button mat-stroked-button type="button" class="attach" (click)="receiptInput.click()">
+            <mat-icon>attach_file</mat-icon>
+            {{ 'expenses.dialog.attachReceipt' | transloco }}
+          </button>
+        }
+        @if (receiptTooBig()) {
+          <p class="receipt-error" role="alert">
+            {{ 'expenses.dialog.receiptTooBig' | transloco }}
+          </p>
+        }
+      </div>
+
       <section class="split" [attr.aria-label]="'expenses.split.title' | transloco">
         <mat-form-field>
           <mat-label>{{ 'expenses.split.title' | transloco }}</mat-label>

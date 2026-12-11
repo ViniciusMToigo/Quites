@@ -21,7 +21,8 @@ public sealed class AuthService(
     IValidator<EmailRequest> emailValidator,
     IValidator<ResetPasswordRequest> resetValidator,
     IValidator<UpdateProfileRequest> profileValidator,
-    IValidator<ChangePasswordRequest> changePasswordValidator) : IAuthService
+    IValidator<ChangePasswordRequest> changePasswordValidator,
+    IValidator<UpdatePixKeyRequest> pixKeyValidator) : IAuthService
 {
     public async Task<RegistrationResponse> RegisterAsync(
         RegisterRequest request, string? language, CancellationToken cancellationToken)
@@ -155,7 +156,7 @@ public sealed class AuthService(
         var user = await users.GetByIdAsync(userId, cancellationToken)
             ?? throw new NotFoundException("User", userId);
 
-        return UserDto.From(user);
+        return UserDto.ForSelf(user);
     }
 
     public async Task<UserDto> UpdateProfileAsync(Guid userId, UpdateProfileRequest request, CancellationToken cancellationToken)
@@ -166,7 +167,7 @@ public sealed class AuthService(
         user.Rename(request.Name);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return UserDto.From(user);
+        return UserDto.ForSelf(user);
     }
 
     public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken cancellationToken)
@@ -190,6 +191,17 @@ public sealed class AuthService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<UserDto> UpdatePixKeyAsync(Guid userId, UpdatePixKeyRequest request, CancellationToken cancellationToken)
+    {
+        await pixKeyValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var user = await users.GetByIdAsync(userId, cancellationToken) ?? throw new NotFoundException("User", userId);
+        user.ChangePixKey(string.IsNullOrWhiteSpace(request.PixKey) ? null : request.PixKey);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return UserDto.ForSelf(user);
+    }
+
     /// <summary>Looks the user up by e-mail; a malformed address simply finds nobody.</summary>
     private async Task<User?> FindAsync(string email, CancellationToken cancellationToken)
     {
@@ -206,6 +218,6 @@ public sealed class AuthService(
     private AuthResponse CreateResponse(User user)
     {
         var token = tokenService.CreateToken(user);
-        return new AuthResponse(UserDto.From(user), token.Token, token.ExpiresAt);
+        return new AuthResponse(UserDto.ForSelf(user), token.Token, token.ExpiresAt);
     }
 }

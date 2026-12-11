@@ -243,4 +243,39 @@ public class ExpenseTests
         expense.SplitMethod.Should().Be(SplitMethod.Equal);
         expense.Shares.Should().OnlyContain(s => s.Amount == 45m);
     }
+    [Fact]
+    public void Categorize_AcceptsKnownCategoriesAndNull()
+    {
+        var expense = Expense.Create(GroupWith(Alice, Bob), "Dinner", 90m, Today, Alice);
+
+        expense.Categorize("restaurants");
+        expense.Category.Should().Be("restaurants");
+
+        expense.Categorize(null);
+        expense.Category.Should().BeNull();
+    }
+
+    [Fact]
+    public void Categorize_WithAnUnknownCategory_Throws()
+    {
+        var expense = Expense.Create(GroupWith(Alice, Bob), "Dinner", 90m, Today, Alice);
+
+        var act = () => expense.Categorize("Restaurants");
+
+        act.Should().Throw<DomainException>();
+    }
+
+    [Fact]
+    public void AttachReceipt_ReturnsThePreviousOneToDelete()
+    {
+        var expense = Expense.Create(GroupWith(Alice, Bob), "Dinner", 90m, Today, Alice);
+
+        expense.AttachReceipt("receipts/1.jpg", "image/jpeg").Should().BeNull();
+        expense.AttachReceipt("receipts/2.pdf", "application/pdf").Should().Be("receipts/1.jpg");
+
+        expense.HasReceipt.Should().BeTrue();
+        expense.ReceiptContentType.Should().Be("application/pdf");
+        expense.RemoveReceipt().Should().Be("receipts/2.pdf");
+        expense.HasReceipt.Should().BeFalse();
+    }
 }

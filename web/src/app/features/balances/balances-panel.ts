@@ -22,6 +22,8 @@ import {
   Transfer,
 } from '../../core/models/api.models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
+import { todayIso } from '../expenses/expense-dialog';
+import { PixDialog, PixDialogData } from './pix-dialog';
 import { SettlementDialog, SettlementDialogData } from './settlement-dialog';
 import { Notifier } from '../../shared/notifier';
 
@@ -92,6 +94,33 @@ export class BalancesPanel {
       toUserId: transfer.toUserId,
       amount: transfer.amount,
     });
+  }
+
+  /**
+   * Shows the Pix code for this payment. Once the person says they paid, it is recorded as is: they
+   * already confirmed the amount in their bank app.
+   */
+  protected payWithPix(transfer: Transfer): void {
+    this.dialog
+      .open<PixDialog, PixDialogData, boolean>(PixDialog, {
+        data: { name: transfer.toName, pixKey: transfer.toPixKey!, amount: transfer.amount },
+      })
+      .afterClosed()
+      .pipe(
+        filter((paid) => paid === true),
+        switchMap(() =>
+          this.settlementsApi.create(this.group().id, {
+            fromUserId: transfer.fromUserId,
+            toUserId: transfer.toUserId,
+            amount: transfer.amount,
+            date: todayIso(),
+          }),
+        ),
+      )
+      .subscribe({
+        next: () => this.done('balances.paymentRecorded'),
+        error: (error: unknown) => this.showError(error),
+      });
   }
 
   /**

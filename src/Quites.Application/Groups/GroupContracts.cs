@@ -22,7 +22,15 @@ public sealed record AddMemberRequest(string Email, string? Name = null);
 /// <summary>The member who becomes the group's new manager.</summary>
 public sealed record TransferOwnershipRequest(Guid UserId);
 
-public sealed record GroupSummaryDto(Guid Id, string Name, int MemberCount, string? Currency);
+/// <summary>Code: the secret part of the invite link (the app builds the link as /join/{code}).</summary>
+public sealed record InviteDto(string Code);
+
+/// <summary>What the invite link shows before joining. AlreadyMember: the user is in the group already.</summary>
+public sealed record InvitePreviewDto(Guid GroupId, string Name, int MemberCount, bool AlreadyMember);
+
+/// <summary>PhotoId: changes with each new cover photo, null without one.</summary>
+public sealed record GroupSummaryDto(Guid Id, string Name, int MemberCount, string? Currency, string? PhotoId = null);
 
 /// <summary>OwnerUserId: the member who manages the group (see Group.OwnerUserId).</summary>
-public sealed record GroupDto(Guid Id, string Name, Guid OwnerUserId, IReadOnlyList<UserDto> Members, string? Currency);
+public sealed record GroupDto(
+    Guid Id, string Name, Guid OwnerUserId, IReadOnlyList<UserDto> Members, string? Currency, string? PhotoId = null);

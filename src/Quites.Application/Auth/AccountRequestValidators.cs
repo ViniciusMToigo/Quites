@@ -46,3 +46,22 @@ public sealed class ChangePasswordRequestValidator : AbstractValidator<ChangePas
         RuleFor(r => r.NewPassword).StrongPassword();
     }
 }
+
+public sealed class UpdatePixKeyRequestValidator : AbstractValidator<UpdatePixKeyRequest>
+{
+    public UpdatePixKeyRequestValidator()
+    {
+        RuleFor(r => r.PixKey)
+            .Must(PixKeys.IsValid)
+            .When(r => !string.IsNullOrWhiteSpace(r.PixKey))
+            .WithMessage("The Pix key is not valid.");
+    }
+}
+
+public sealed class DeleteAccountRequestValidator : AbstractValidator<DeleteAccountRequest>
+{
+    public DeleteAccountRequestValidator()
+    {
+        RuleFor(r => r.Password).NotEmpty();
+    }
+}

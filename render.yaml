@@ -41,6 +41,15 @@ services:
         sync: false
       - key: Email__FromName
         value: Quites
+      # Receipts and photos live in a Cloudflare R2 bucket. Deleting an account deletes its photo (and maybe a group).
+      - key: Storage__R2AccountId
+        sync: false
+      - key: Storage__R2AccessKeyId
+        sync: false
+      - key: Storage__R2SecretAccessKey
+        sync: false
+      - key: Storage__R2Bucket
+        value: quites-files
 
   # Groups, expenses and balances. Applies the database migrations on startup.
   - type: web
@@ -87,6 +96,24 @@ services:
       # Links in the invitations point here.
       - key: App__WebUrl
         value: https://quites-web.onrender.com
+      # Same R2 bucket as the Auth API (see there).
+      - key: Storage__R2AccountId
+        fromService:
+          type: web
+          name: quites-auth
+          envVarKey: Storage__R2AccountId
+      - key: Storage__R2AccessKeyId
+        fromService:
+          type: web
+          name: quites-auth
+          envVarKey: Storage__R2AccessKeyId
+      - key: Storage__R2SecretAccessKey
+        fromService:
+          type: web
+          name: quites-auth
+          envVarKey: Storage__R2SecretAccessKey
+      - key: Storage__R2Bucket
+        value: quites-files
       - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
         value: "true"
 

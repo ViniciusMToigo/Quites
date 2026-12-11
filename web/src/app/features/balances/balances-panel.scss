@@ -109,3 +109,17 @@ ul {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+// Pay with Pix and Mark as paid side by side, on their own line under the payment.
+.transfer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+
+  // When they don't fit side by side (phones), each takes a full line.
+  button {
+    flex: 1 1 auto;
+  }
+}

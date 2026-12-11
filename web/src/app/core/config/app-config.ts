@@ -7,6 +7,8 @@ export interface AppConfig {
   authApiUrl: string;
   /** Base URL of the Expenses API (groups, expenses, balances). */
   apiUrl: string;
+  /** Public address of the web app, used in links shared with other people (invites). */
+  webUrl: string;
 }
 
 /**
@@ -25,6 +27,7 @@ export function resolveAppConfig(config: AppConfig, platform: string): AppConfig
     url.replace('//localhost:', `//${ANDROID_EMULATOR_HOST}:`);
 
   return {
+    ...config,
     authApiUrl: toEmulatorHost(config.authApiUrl),
     apiUrl: toEmulatorHost(config.apiUrl),
   };

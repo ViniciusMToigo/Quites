@@ -1,7 +1,9 @@
 using FluentAssertions;
 using FluentValidation;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Quites.Application.Abstractions.Persistence;
+using Quites.Application.Abstractions.Storage;
 using Quites.Application.Common.Exceptions;
 using Quites.Application.Expenses;
 using Quites.Domain.Expenses;
@@ -15,6 +17,7 @@ public class ExpenseServiceTests
     private readonly IExpenseRepository _expenses = Substitute.For<IExpenseRepository>();
     private readonly IGroupRepository _groups = Substitute.For<IGroupRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly IFileStorage _receipts = Substitute.For<IFileStorage>();
     private readonly ExpenseService _sut;
     private readonly Group _group;
 
@@ -22,7 +25,9 @@ public class ExpenseServiceTests
     {
         _group = GroupOf(Alice, Bob, Carol);
         _groups.GetByIdAsync(_group.Id, Ct).Returns(_group);
-        _sut = new ExpenseService(_expenses, _groups, _unitOfWork, new ExpenseRequestValidator());
+        _receipts.IsAvailable.Returns(true);
+        _sut = new ExpenseService(
+            _expenses, _groups, _unitOfWork, new ExpenseRequestValidator(), _receipts, NullLogger<ExpenseService>.Instance);
     }
 
     private static ExpenseRequest Dinner(decimal amount = 90m) => new("Dinner", amount, Today, Alice.Id);
@@ -149,6 +154,44 @@ public class ExpenseServiceTests
 
         _expenses.Received(1).Remove(expense);
         await _unitOfWork.Received(1).SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_DeletesTheReceiptFileToo()
+    {
+        var expense = StoredExpense();
+        expense.AttachReceipt("receipts/a/b/c.jpg", "image/jpeg");
+
+        await _sut.DeleteAsync(Carol.Id, expense.Id, Ct);
+
+        await _receipts.Received(1).DeleteAsync("receipts/a/b/c.jpg", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithACategory_StoresIt()
+    {
+        var result = await _sut.CreateAsync(Bob.Id, _group.Id, Dinner() with { Category = "restaurants" }, Ct);
+
+        result.Category.Should().Be("restaurants");
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WithoutACategory_LetsTheAppWorkItOut()
+    {
+        var expense = StoredExpense();
+        expense.Categorize("drinks");
+
+        var result = await _sut.UpdateAsync(Bob.Id, expense.Id, Dinner(), Ct);
+
+        result.Category.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithAnUnknownCategory_ThrowsValidation()
+    {
+        var act = () => _sut.CreateAsync(Bob.Id, _group.Id, Dinner() with { Category = "yachts" }, Ct);
+
+        await act.Should().ThrowAsync<ValidationException>();
     }
 
     [Fact]

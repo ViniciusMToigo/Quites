@@ -10,6 +10,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { AuthService } from '../../core/auth/auth.service';
 import { errorKey } from '../../core/http/problem-details';
 import { LanguageService } from '../../core/i18n/language';
+import { takePendingInvite } from '../join/join-page';
 import { ResendCooldown } from './resend-cooldown';
 import { Notifier } from '../../shared/notifier';
 
@@ -65,7 +66,11 @@ export class VerifyEmailPage implements OnInit {
     this.error.set(null);
 
     this.auth.verifyEmail(this.email(), this.form.controls.code.value.trim()).subscribe({
-      next: () => void this.router.navigate(['/groups']),
+      next: () => {
+        // Signed up from an invite link: back to it, to join the group.
+        const invite = takePendingInvite();
+        void this.router.navigate(invite ? ['/join', invite] : ['/groups']);
+      },
       error: (error: unknown) => {
         this.error.set(errorKey(error, { 400: 'auth.code.invalid' }));
         this.submitting.set(false);

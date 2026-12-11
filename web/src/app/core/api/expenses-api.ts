@@ -26,6 +26,22 @@ export class ExpensesApi {
     return this.http.delete<void>(`${this.apiUrl}/expenses/${expenseId}`);
   }
 
+  /** Attaches a receipt (JPEG, PNG, WebP or PDF up to 5 MB), replacing any previous one. */
+  attachReceipt(expenseId: string, file: Blob, fileName: string): Observable<Expense> {
+    const form = new FormData();
+    form.append('file', file, fileName);
+    return this.http.put<Expense>(`${this.apiUrl}/expenses/${expenseId}/receipt`, form);
+  }
+
+  /** The receipt file (fetched with the token, so it can't be a plain link). */
+  receipt(expenseId: string): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/expenses/${expenseId}/receipt`, { responseType: 'blob' });
+  }
+
+  removeReceipt(expenseId: string): Observable<Expense> {
+    return this.http.delete<Expense>(`${this.apiUrl}/expenses/${expenseId}/receipt`);
+  }
+
   balances(groupId: string): Observable<GroupBalances> {
     return this.http.get<GroupBalances>(`${this.apiUrl}/groups/${groupId}/balances`);
   }

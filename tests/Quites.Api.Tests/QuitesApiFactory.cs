@@ -19,6 +19,9 @@ public sealed class QuitesApiFactory : WebApplicationFactory<Program>, IAsyncLif
         .WithImage("postgres:16-alpine")
         .Build();
 
+    /// <summary>Receipts go to a throw-away folder (the local storage used in development).</summary>
+    public string ReceiptsPath { get; } = Path.Combine(Path.GetTempPath(), $"quites-receipts-{Guid.NewGuid():N}");
+
     public Task InitializeAsync() => _database.StartAsync();
 
     async Task IAsyncLifetime.DisposeAsync()
@@ -51,6 +54,7 @@ public sealed class QuitesApiFactory : WebApplicationFactory<Program>, IAsyncLif
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Quites", _database.GetConnectionString());
+        builder.UseSetting("Storage:LocalPath", ReceiptsPath);
     }
 }
 

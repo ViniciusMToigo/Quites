@@ -28,6 +28,49 @@ public sealed class Expense : Entity
     public IReadOnlyCollection<ExpenseShare> Shares => _shares.AsReadOnly();
 
     /// <summary>
+    /// One of <see cref="ExpenseCategories.All"/> when chosen by hand; null lets the app work it out
+    /// from the description.
+    /// </summary>
+    public string? Category { get; private set; }
+
+    /// <summary>Where the photo or PDF of the receipt is stored, if one was attached.</summary>
+    public string? ReceiptKey { get; private set; }
+
+    /// <summary>The receipt's media type, e.g. "image/jpeg" or "application/pdf".</summary>
+    public string? ReceiptContentType { get; private set; }
+
+    public bool HasReceipt => ReceiptKey is not null;
+
+    /// <summary>Sets the category, or null to let the app work it out from the description.</summary>
+    public void Categorize(string? category)
+    {
+        if (category is not null && !ExpenseCategories.IsValid(category))
+        {
+            throw new DomainException("Unknown expense category.");
+        }
+
+        Category = category;
+    }
+
+    /// <summary>Attaches a receipt, replacing any previous one. Returns the replaced one's key, to delete it.</summary>
+    public string? AttachReceipt(string key, string contentType)
+    {
+        var previous = ReceiptKey;
+        ReceiptKey = Guard.RequiredText(key, 300, "receipt key");
+        ReceiptContentType = Guard.RequiredText(contentType, 100, "receipt type");
+        return previous;
+    }
+
+    /// <summary>Removes the receipt. Returns its key, to delete the file.</summary>
+    public string? RemoveReceipt()
+    {
+        var previous = ReceiptKey;
+        ReceiptKey = null;
+        ReceiptContentType = null;
+        return previous;
+    }
+
+    /// <summary>
     /// Creates an expense divided as <paramref name="split"/> says, or equally among all current members
     /// of the group when no split is given.
     /// </summary>

@@ -5,6 +5,11 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { ALICE, BOB } from '../../../testing/test-config';
 import { ExpenseDialog, ExpenseDialogData, todayIso } from './expense-dialog';
 
+/** The dialog's result, whose request contains these fields. */
+function expectRequest(fields: object) {
+  return expect.objectContaining({ request: expect.objectContaining(fields) });
+}
+
 describe('ExpenseDialog', () => {
   async function render(data: ExpenseDialogData) {
     const close = vi.fn();
@@ -50,11 +55,16 @@ describe('ExpenseDialog', () => {
     await fixture.whenStable();
 
     expect(close).toHaveBeenCalledWith({
-      description: 'Groceries',
-      amount: 42.5,
-      date: todayIso(),
-      paidByUserId: ALICE.id,
-      split: { method: 'Equal', participants: [{ userId: ALICE.id }, { userId: BOB.id }] },
+      request: {
+        description: 'Groceries',
+        amount: 42.5,
+        date: todayIso(),
+        paidByUserId: ALICE.id,
+        split: { method: 'Equal', participants: [{ userId: ALICE.id }, { userId: BOB.id }] },
+        // Not picked by hand: the app works it out from the description.
+        category: null,
+      },
+      receipt: undefined,
     });
   });
 
@@ -90,7 +100,7 @@ describe('ExpenseDialog', () => {
     await fixture.whenStable();
 
     expect(close).toHaveBeenCalledWith(
-      expect.objectContaining({
+      expectRequest({
         split: {
           method: 'Percentage',
           participants: [
@@ -125,7 +135,7 @@ describe('ExpenseDialog', () => {
 
     element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
     expect(close).toHaveBeenCalledWith(
-      expect.objectContaining({
+      expectRequest({
         split: {
           method: 'Exact',
           participants: [
@@ -163,7 +173,7 @@ describe('ExpenseDialog', () => {
     element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
 
     expect(close).toHaveBeenCalledWith(
-      expect.objectContaining({ split: { method: 'Equal', participants: [{ userId: BOB.id }] } }),
+      expectRequest({ split: { method: 'Equal', participants: [{ userId: BOB.id }] } }),
     );
   });
 
@@ -225,5 +235,59 @@ describe('ExpenseDialog', () => {
 
     expect(close).not.toHaveBeenCalled();
     expect(element.textContent).toContain('Use whole numbers in this currency.');
+  });
+  it('picks the category from the description until one is chosen by hand', async () => {
+    const { fixture, element, close } = await render({
+      members: [ALICE, BOB],
+      currency: 'BRL',
+      defaultPayerId: ALICE.id,
+    });
+
+    type(element, 'input[formControlName=description]', 'Uber to the airport');
+    await fixture.whenStable();
+    expect(element.querySelector('.category')!.textContent).toContain('Transport');
+    expect(element.querySelector('.category')!.textContent).toContain(
+      'Picked from the description',
+    );
+
+    type(element, 'input[formControlName=amount]', '30');
+    element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+    await fixture.whenStable();
+    expect(close).toHaveBeenCalledWith(expectRequest({ category: null }));
+  });
+
+  it('keeps a category chosen by hand and returns a picked receipt', async () => {
+    const { fixture, element, close } = await render({
+      members: [ALICE, BOB],
+      currency: 'BRL',
+      defaultPayerId: ALICE.id,
+      expense: {
+        id: 'e1',
+        groupId: 'g',
+        description: 'Pizza',
+        amount: 60,
+        date: '2026-11-04',
+        paidByUserId: ALICE.id,
+        splitMethod: 'Equal',
+        shares: [
+          { userId: ALICE.id, amount: 30, value: null },
+          { userId: BOB.id, amount: 30, value: null },
+        ],
+        category: 'groceries',
+      },
+    });
+    const file = new File(['x'], 'nota.jpg', { type: 'image/jpeg' });
+    const input = element.querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(input, 'files', { value: [file] });
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain('nota.jpg');
+    element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+    await fixture.whenStable();
+    expect(close).toHaveBeenCalledWith({
+      request: expect.objectContaining({ category: 'groceries' }),
+      receipt: file,
+    });
   });
 });

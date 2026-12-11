@@ -248,4 +248,42 @@ public class AuthEndpointsTests(AuthApiFactory factory)
         (await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, "N3wPassword")))
             .StatusCode.Should().Be(HttpStatusCode.OK);
     }
+
+    [Fact]
+    public async Task PixKey_IsSavedAndReturnedOnlyToTheUser()
+    {
+        var auth = await RegisterAsync(UniqueEmail());
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+
+        (await client.PutAsJsonAsync("/api/auth/me/pix-key", new UpdatePixKeyRequest("123")))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var saved = await client.PutAsJsonAsync("/api/auth/me/pix-key", new UpdatePixKeyRequest("+5511987654321"));
+        saved.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await saved.Content.ReadFromJsonAsync<UserDto>())!.PixKey.Should().Be("+5511987654321");
+        (await client.GetFromJsonAsync<UserDto>("/api/auth/me"))!.PixKey.Should().Be("+5511987654321");
+    }
+
+    [Fact]
+    public async Task DeleteAccount_NeedsThePasswordAndFreesTheEmail()
+    {
+        var email = UniqueEmail();
+        var auth = await RegisterAsync(email);
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+
+        var wrong = await client.PostAsJsonAsync("/api/auth/delete-account", new DeleteAccountRequest("Wrong1234"));
+        wrong.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await wrong.Content.ReadFromJsonAsync<ValidationProblemDetails>())!.Errors.Should().ContainKey("password");
+
+        (await client.PostAsJsonAsync("/api/auth/delete-account", new DeleteAccountRequest(Password)))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, Password)))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        // The e-mail is free again: signing up with it starts a brand-new account.
+        (await _client.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Alice", email, Password)))
+            .StatusCode.Should().Be(HttpStatusCode.Accepted);
+    }
 }

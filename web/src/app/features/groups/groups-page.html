@@ -45,7 +45,7 @@
       @for (group of groups.value(); track group.id) {
         <li>
           <a class="group-card" [routerLink]="['/groups', group.id]">
-            <mat-icon aria-hidden="true">group</mat-icon>
+            <app-avatar [path]="'groups/' + group.id" [photoId]="group.photoId" icon="group" />
             <span class="group-name">{{ group.name }}</span>
             <span class="member-count">
               {{
