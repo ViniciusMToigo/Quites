@@ -36,7 +36,8 @@ public static class DemoData
 /// Creates and deletes private demo copies. Entities are created through the domain factories
 /// (not raw SQL), so demo data obeys the same business rules as real data.
 /// </summary>
-public sealed class DemoSandbox(QuitesDbContext db, IPasswordHasher passwordHasher, TimeProvider timeProvider)
+public sealed class DemoSandbox(
+    QuitesDbContext db, IPasswordHasher passwordHasher, TimeProvider timeProvider, DemoAssets assets)
     : IDemoSandbox
 {
     public async Task<User> CreateAsync(CancellationToken cancellationToken)
@@ -58,7 +59,8 @@ public sealed class DemoSandbox(QuitesDbContext db, IPasswordHasher passwordHash
         bob.ChangePixKey(Guid.NewGuid().ToString());
         carol.ChangePixKey(Guid.NewGuid().ToString());
         db.Users.AddRange(alice, bob, carol);
-        AddDemoGroups(alice, bob, carol);
+        var pictures = await assets.EnsureUploadedAsync(cancellationToken);
+        AddDemoGroups(alice, bob, carol, pictures);
 
         await db.SaveChangesAsync(cancellationToken);
         return alice;
@@ -98,7 +100,7 @@ public sealed class DemoSandbox(QuitesDbContext db, IPasswordHasher passwordHash
 
     private static string RandomSecret() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
-    private void AddDemoGroups(User alice, User bob, User carol)
+    private void AddDemoGroups(User alice, User bob, User carol, bool pictures)
     {
         var trip = Group.Create(DemoData.TripGroupName, alice.Id, "BRL");
         trip.AddMember(bob.Id);
@@ -112,14 +114,31 @@ public sealed class DemoSandbox(QuitesDbContext db, IPasswordHasher passwordHash
         summer.AddMember(carol.Id);
 
         var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var airbnb = Expense.Create(trip, "Airbnb (3 nights)", 1200.00m, today.AddDays(-10), alice.Id);
+        var dinner = Expense.Create(trip, "Dinner at the beach", 345.60m, today.AddDays(-9), bob.Id);
+        var groceries = Expense.Create(trip, "Groceries", 213.37m, today.AddDays(-7), alice.Id);
+
+        // Shared pictures (see DemoAssets): faces, covers and a few receipts, so the demo isn't bare.
+        if (pictures)
+        {
+            alice.ChangePhoto(DemoAssets.KeyOf("alice"));
+            bob.ChangePhoto(DemoAssets.KeyOf("bob"));
+            carol.ChangePhoto(DemoAssets.KeyOf("carol"));
+            trip.ChangePhoto(DemoAssets.KeyOf("trip"));
+            apartment.ChangePhoto(DemoAssets.KeyOf("apartment"));
+            summer.ChangePhoto(DemoAssets.KeyOf("summer"));
+            airbnb.AttachReceipt(DemoAssets.KeyOf("receipt-airbnb"), "image/jpeg");
+            dinner.AttachReceipt(DemoAssets.KeyOf("receipt-dinner"), "image/jpeg");
+            groceries.AttachReceipt(DemoAssets.KeyOf("receipt-groceries"), "image/jpeg");
+        }
 
         db.Groups.AddRange(trip, apartment, summer);
         AddSummerExpenses(summer, today, alice, bob, carol);
         db.Expenses.AddRange(
-            Expense.Create(trip, "Airbnb (3 nights)", 1200.00m, today.AddDays(-10), alice.Id),
-            Expense.Create(trip, "Dinner at the beach", 345.60m, today.AddDays(-9), bob.Id),
+            airbnb,
+            dinner,
             Expense.Create(trip, "Car rental", 480.00m, today.AddDays(-8), carol.Id),
-            Expense.Create(trip, "Groceries", 213.37m, today.AddDays(-7), alice.Id),
+            groceries,
             // Custom splits: only some of the group, and a split by percentage.
             Expense.Create(trip, "Boat tour", 300.00m, today.AddDays(-6), bob.Id,
                 ExpenseSplit.EqualAmong([alice.Id, bob.Id])),

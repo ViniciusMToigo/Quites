@@ -286,4 +286,25 @@ public class AuthEndpointsTests(AuthApiFactory factory)
         (await _client.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Alice", email, Password)))
             .StatusCode.Should().Be(HttpStatusCode.Accepted);
     }
+
+    [Fact]
+    public async Task Refresh_TradesTheTokenOnce_AndLogoutEndsTheSession()
+    {
+        var auth = await RegisterAsync(UniqueEmail());
+
+        var refreshed = await _client.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest(auth.RefreshToken));
+        refreshed.StatusCode.Should().Be(HttpStatusCode.OK);
+        var session = (await refreshed.Content.ReadFromJsonAsync<AuthResponse>())!;
+        session.AccessToken.Should().NotBeNullOrEmpty();
+
+        (await _client.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest(auth.RefreshToken)))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized, "each refresh token works once");
+
+        var login = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(session.User.Email, Password));
+        var fresh = (await login.Content.ReadFromJsonAsync<AuthResponse>())!;
+        (await _client.PostAsJsonAsync("/api/auth/logout", new RefreshRequest(fresh.RefreshToken)))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await _client.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest(fresh.RefreshToken)))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
 }

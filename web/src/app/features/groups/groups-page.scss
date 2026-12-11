@@ -50,11 +50,11 @@
   align-items: center;
   gap: 16px;
   padding: 16px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 12px;
+  border: 0;
+  background: var(--quites-card-background);
+  border-radius: var(--quites-radius-card);
   color: inherit;
   text-decoration: none;
-  background: var(--mat-sys-surface);
   transition: background-color 120ms ease;
 
   &:hover,

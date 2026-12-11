@@ -6,7 +6,19 @@ public sealed record RegisterRequest(string Name, string Email, string Password)
 
 public sealed record LoginRequest(string Email, string Password);
 
-public sealed record AuthResponse(UserDto User, string AccessToken, DateTimeOffset ExpiresAt);
+/// <summary>
+/// AccessToken: sent to the APIs, valid until ExpiresAt (an hour). RefreshToken: traded for a new pair at
+/// /api/auth/refresh until RefreshTokenExpiresAt (weeks), so the person stays logged in.
+/// </summary>
+public sealed record AuthResponse(
+    UserDto User,
+    string AccessToken,
+    DateTimeOffset ExpiresAt,
+    string RefreshToken = "",
+    DateTimeOffset RefreshTokenExpiresAt = default);
+
+/// <summary>The refresh token to trade (or, when logging out, to end).</summary>
+public sealed record RefreshRequest(string RefreshToken);
 
 /// <summary>The account was created (or its sign-up restarted) and a code was sent to the e-mail.</summary>
 public sealed record RegistrationResponse(string Email);

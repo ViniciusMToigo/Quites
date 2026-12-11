@@ -71,6 +71,80 @@
       <p>{{ 'expenses.empty' | transloco }}</p>
     </div>
   } @else if (expenses.value().length > 0) {
+    <!-- Search by text; the filters narrow by category and by person. -->
+    <div class="search">
+      <label class="search-box">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <input
+          type="search"
+          [value]="query()"
+          (input)="query.set($any($event.target).value)"
+          [placeholder]="'expenses.search.placeholder' | transloco"
+          [attr.aria-label]="'expenses.search.placeholder' | transloco"
+        />
+        @if (query()) {
+          <button
+            type="button"
+            class="clear-query"
+            (click)="query.set('')"
+            [attr.aria-label]="'expenses.search.clear' | transloco"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+      </label>
+      <button
+        mat-icon-button
+        type="button"
+        class="toggle-filters"
+        [class.active]="showFilters() || filtering()"
+        (click)="showFilters.set(!showFilters())"
+        [attr.aria-expanded]="showFilters()"
+        [matTooltip]="'expenses.search.filters' | transloco"
+        [attr.aria-label]="'expenses.search.filters' | transloco"
+      >
+        <mat-icon>tune</mat-icon>
+      </button>
+    </div>
+    @if (showFilters()) {
+      <div class="filters">
+        <mat-form-field subscriptSizing="dynamic" appearance="outline">
+          <mat-label>{{ 'expenses.search.category' | transloco }}</mat-label>
+          <mat-select
+            [value]="categoryFilter()"
+            (selectionChange)="categoryFilter.set($event.value)"
+          >
+            <mat-option [value]="null">{{ 'expenses.search.all' | transloco }}</mat-option>
+            @for (option of categories; track option.code) {
+              <mat-option [value]="option.code">
+                <mat-icon>{{ option.icon }}</mat-icon>
+                {{ 'categories.' + option.code | transloco }}
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field subscriptSizing="dynamic" appearance="outline">
+          <mat-label>{{ 'expenses.search.person' | transloco }}</mat-label>
+          <mat-select [value]="personFilter()" (selectionChange)="personFilter.set($event.value)">
+            <mat-option [value]="null">{{ 'expenses.search.everyone' | transloco }}</mat-option>
+            @for (member of group().members; track member.id) {
+              <mat-option [value]="member.id">{{ nameOf(member.id) }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+    }
+    @if (filtering()) {
+      <p class="found">
+        {{ 'expenses.search.found' | transloco: { count: filtered().length } }}
+        @if (filtered().length > 0) {
+          · {{ filteredTotal() | money: group().currency }}
+        }
+        <button mat-button type="button" class="clear-filters" (click)="clearFilters()">
+          {{ 'expenses.search.clearAll' | transloco }}
+        </button>
+      </p>
+    }
     <!-- One section per month, newest first, like a bank statement. -->
     @for (month of months(); track month.key) {
       <h3 class="month">{{ month.date | date: 'MMMM y' : undefined : language.locale() }}</h3>

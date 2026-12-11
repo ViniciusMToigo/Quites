@@ -52,6 +52,7 @@ public class AccountDeletionServiceTests
 
         _sut = new AccountDeletionService(
             _users, _groups, _expenses, _settlements, _unitOfWork, _hasher, new DeleteAccountRequestValidator(),
+            new RefreshTokens(new InMemoryRefreshTokens(), _unitOfWork, TimeProvider.System),
             _receipts, NullLogger<AccountDeletionService>.Instance);
     }
 

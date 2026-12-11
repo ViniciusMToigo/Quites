@@ -12,6 +12,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Photos and receipts of the demo copies (see DemoAssets). -->
+    <EmbeddedResource Include="Persistence\DemoAssets\*.jpg" LogicalName="DemoAssets.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Quites.Application\Quites.Application.csproj" />
   </ItemGroup>
 

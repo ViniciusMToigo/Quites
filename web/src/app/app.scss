@@ -63,7 +63,12 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
+  max-width: 928px;
+  margin: 8px auto 0;
+  margin-inline: max(16px, calc((100% - 928px) / 2));
   padding: 8px 16px;
+  border-radius: 16px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 8%);
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
   font: var(--mat-sys-label-large);
@@ -76,4 +81,32 @@
 
 .toolbar-avatar {
   --avatar-size: 32px;
+}
+
+// Shown while the free server wakes up (see ServerWait).
+.server-wait {
+  position: sticky;
+  top: 64px;
+  z-index: 9;
+  margin: 8px 16px 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+}
+
+.server-wait-text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 12px 16px;
+  font: var(--mat-sys-body-medium);
+
+  strong {
+    display: block;
+  }
 }

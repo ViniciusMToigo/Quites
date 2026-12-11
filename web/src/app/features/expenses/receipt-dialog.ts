@@ -54,7 +54,7 @@ const EXTENSIONS: Record<string, string> = {
       max-width: 100%;
       max-height: 65vh;
       margin: 0 auto;
-      border-radius: 8px;
+      border-radius: var(--quites-radius-small);
     }
     .pdf {
       display: flex;

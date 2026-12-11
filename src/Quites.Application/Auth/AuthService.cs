@@ -15,6 +15,7 @@ public sealed class AuthService(
     ITokenService tokenService,
     IDemoSandbox demoSandbox,
     EmailCodes emailCodes,
+    RefreshTokens refreshTokens,
     IValidator<RegisterRequest> registerValidator,
     IValidator<LoginRequest> loginValidator,
     IValidator<VerifyEmailRequest> verifyValidator,
@@ -73,7 +74,7 @@ public sealed class AuthService(
             throw new EmailNotConfirmedException();
         }
 
-        return CreateResponse(user);
+        return await CreateResponseAsync(user, cancellationToken);
     }
 
     public async Task<AuthResponse> VerifyEmailAsync(VerifyEmailRequest request, CancellationToken cancellationToken)
@@ -86,7 +87,7 @@ public sealed class AuthService(
         user.ConfirmEmail();
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return CreateResponse(user);
+        return await CreateResponseAsync(user, cancellationToken);
     }
 
     public async Task ResendVerificationAsync(EmailRequest request, string? language, CancellationToken cancellationToken)
@@ -129,15 +130,17 @@ public sealed class AuthService(
         user.ChangePasswordHash(passwordHasher.Hash(request.NewPassword));
         // The code arrived in their inbox, so the e-mail is theirs too.
         user.ConfirmEmail();
+        // Whoever knew the old password is logged out everywhere.
+        await refreshTokens.RevokeAllAsync(user.Id, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return CreateResponse(user);
+        return await CreateResponseAsync(user, cancellationToken);
     }
 
     public async Task<AuthResponse> StartDemoAsync(CancellationToken cancellationToken)
     {
         var alice = await demoSandbox.CreateAsync(cancellationToken);
-        return CreateResponse(alice);
+        return await CreateResponseAsync(alice, cancellationToken);
     }
 
     public async Task EndDemoAsync(Guid userId, CancellationToken cancellationToken)
@@ -150,6 +153,21 @@ public sealed class AuthService(
             await demoSandbox.DeleteAsync(sandboxId, cancellationToken);
         }
     }
+
+    public async Task<AuthResponse> RefreshAsync(RefreshRequest request, CancellationToken cancellationToken)
+    {
+        var userId = await refreshTokens.UseAsync(request.RefreshToken, cancellationToken);
+        var user = await users.GetByIdAsync(userId, cancellationToken);
+        if (user is null || user.IsDeleted)
+        {
+            throw new InvalidRefreshTokenException();
+        }
+
+        return await CreateResponseAsync(user, cancellationToken);
+    }
+
+    public Task LogoutAsync(RefreshRequest request, CancellationToken cancellationToken) =>
+        refreshTokens.RevokeAsync(request.RefreshToken, cancellationToken);
 
     public async Task<UserDto> GetProfileAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -188,6 +206,8 @@ public sealed class AuthService(
         }
 
         user.ChangePasswordHash(passwordHasher.Hash(request.NewPassword));
+        // Other devices are logged out; this one keeps going until its access token expires, then logs in again.
+        await refreshTokens.RevokeAllAsync(user.Id, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
@@ -215,9 +235,11 @@ public sealed class AuthService(
         }
     }
 
-    private AuthResponse CreateResponse(User user)
+    /// <summary>A new session: an access token and a refresh token.</summary>
+    private async Task<AuthResponse> CreateResponseAsync(User user, CancellationToken cancellationToken)
     {
         var token = tokenService.CreateToken(user);
-        return new AuthResponse(UserDto.ForSelf(user), token.Token, token.ExpiresAt);
+        var refresh = await refreshTokens.IssueAsync(user, cancellationToken);
+        return new AuthResponse(UserDto.ForSelf(user), token.Token, token.ExpiresAt, refresh.Token, refresh.ExpiresAt);
     }
 }

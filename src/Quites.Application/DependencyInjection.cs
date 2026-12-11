@@ -16,6 +16,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
 
         services.AddScoped<EmailCodes>();
+        services.AddScoped<RefreshTokens>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAccountDeletionService, AccountDeletionService>();
         services.AddScoped<IGroupService, GroupService>();

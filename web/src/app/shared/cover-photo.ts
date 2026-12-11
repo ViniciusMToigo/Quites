@@ -20,7 +20,7 @@ import { PhotoCache } from '../core/files/photo-cache';
       width: 100%;
       aspect-ratio: 3 / 1;
       object-fit: cover;
-      border-radius: 16px;
+      border-radius: var(--quites-radius-card);
     }
   `,
   host: { 'aria-hidden': 'true' },

@@ -13,12 +13,14 @@ import { SessionStorage } from './core/auth/session-storage';
 import { wakeUpApis } from './core/http/wake-up-apis';
 import { provideI18n } from './core/i18n/language';
 
+import { serverWaitInterceptor } from './core/http/server-wait';
+
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     // Route params (e.g. :groupId) are passed straight into component inputs.
     provideRouter(routes, withComponentInputBinding()),
-    provideHttpClient(withInterceptors([authInterceptor])),
+    provideHttpClient(withInterceptors([serverWaitInterceptor, authInterceptor])),
     // Texts in Portuguese, English and Spanish; the language can change while the app is open.
     provideI18n(),
     // In the mobile app the session lives in the device's secure storage, which is asynchronous:

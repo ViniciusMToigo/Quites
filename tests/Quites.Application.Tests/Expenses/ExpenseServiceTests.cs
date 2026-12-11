@@ -168,6 +168,17 @@ public class ExpenseServiceTests
     }
 
     [Fact]
+    public async Task DeleteAsync_KeepsTheSharedDemoReceipts()
+    {
+        var expense = StoredExpense();
+        expense.AttachReceipt("demo/receipt-dinner.jpg", "image/jpeg");
+
+        await _sut.DeleteAsync(Carol.Id, expense.Id, Ct);
+
+        await _receipts.DidNotReceive().DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task CreateAsync_WithACategory_StoresIt()
     {
         var result = await _sut.CreateAsync(Bob.Id, _group.Id, Dinner() with { Category = "restaurants" }, Ct);

@@ -32,10 +32,17 @@ export interface RegistrationResponse {
   email: string;
 }
 
+/**
+ * A session. The access token goes to the APIs and lasts an hour; the refresh token (weeks) is traded at
+ * /auth/refresh for a new session, so the person stays logged in. Sessions saved by older versions of
+ * the app have no refresh token: they end with their access token.
+ */
 export interface AuthResponse {
   user: User;
   accessToken: string;
   expiresAt: string;
+  refreshToken?: string;
+  refreshTokenExpiresAt?: string;
 }
 
 export interface GroupSummary {

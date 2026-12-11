@@ -113,7 +113,8 @@ public sealed class ReceiptService(
     internal static async Task DeleteQuietlyAsync(
         IFileStorage storage, ILogger logger, string? key, CancellationToken cancellationToken)
     {
-        if (key is null || !storage.IsAvailable)
+        // Demo pictures are shared by every demo copy (see DemoAssets in Infrastructure): never deleted.
+        if (key is null || !storage.IsAvailable || key.StartsWith("demo/", StringComparison.Ordinal))
         {
             return;
         }

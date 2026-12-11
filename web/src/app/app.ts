@@ -17,6 +17,8 @@ import { ThemeService } from './core/theme/theme';
  */
 import { Avatar } from './shared/avatar';
 
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { ServerWait } from './core/http/server-wait';
 @Component({
   selector: 'app-root',
   imports: [
@@ -30,6 +32,7 @@ import { Avatar } from './shared/avatar';
     TranslocoPipe,
     OpeningAnimation,
     Avatar,
+    MatProgressBarModule,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -37,6 +40,7 @@ import { Avatar } from './shared/avatar';
 export class App {
   protected readonly auth = inject(AuthService);
   protected readonly language = inject(LanguageService);
+  protected readonly serverWait = inject(ServerWait);
   protected readonly languages = LANGUAGES;
   protected readonly showOpening = signal(inject(IS_NATIVE_APP));
 

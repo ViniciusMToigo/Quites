@@ -1,5 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Quites.Application.Abstractions.Storage;
 using Quites.Domain.Users;
 using Quites.Infrastructure.Persistence;
 using Quites.Infrastructure.Security;
@@ -10,11 +12,15 @@ namespace Quites.Infrastructure.Tests.Persistence;
 public class DemoSandboxTests(PostgresFixture fixture) : DatabaseTest(fixture)
 {
     private readonly PasswordHasher _hasher = new();
+    private readonly MemoryStorage _storage = new();
+
+    private DemoSandbox Sandbox(QuitesDbContext db) =>
+        new(db, _hasher, TimeProvider.System, new DemoAssets(_storage, NullLogger<DemoAssets>.Instance));
 
     private async Task<User> CreateCopyAsync()
     {
         await using var db = NewContext();
-        return await new DemoSandbox(db, _hasher, TimeProvider.System).CreateAsync(Ct);
+        return await Sandbox(db).CreateAsync(Ct);
     }
 
     private async Task<int> CountUsersAsync(Guid sandboxId)
@@ -65,7 +71,7 @@ public class DemoSandboxTests(PostgresFixture fixture) : DatabaseTest(fixture)
 
         await using (var db = NewContext())
         {
-            await new DemoSandbox(db, _hasher, TimeProvider.System).DeleteAsync(deleted.DemoSandboxId!.Value, Ct);
+            await Sandbox(db).DeleteAsync(deleted.DemoSandboxId!.Value, Ct);
         }
 
         (await CountUsersAsync(deleted.DemoSandboxId!.Value)).Should().Be(0);
@@ -92,10 +98,54 @@ public class DemoSandboxTests(PostgresFixture fixture) : DatabaseTest(fixture)
 
         await using (var db = NewContext())
         {
-            await new DemoSandbox(db, _hasher, TimeProvider.System).DeleteOlderThanAsync(TimeSpan.FromHours(6), Ct);
+            await Sandbox(db).DeleteOlderThanAsync(TimeSpan.FromHours(6), Ct);
         }
 
         (await CountUsersAsync(old.DemoSandboxId!.Value)).Should().Be(0);
         (await CountUsersAsync(recent.DemoSandboxId!.Value)).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task CreateAsync_UploadsTheDemoPicturesOnceAndSharesThem()
+    {
+        var first = await CreateCopyAsync();
+        var second = await CreateCopyAsync();
+
+        _storage.Files.Keys.Should().BeEquivalentTo(DemoAssets.Names.Select(DemoAssets.KeyOf));
+        _storage.Saves.Should().Be(DemoAssets.Names.Length, "the second copy reuses the same files");
+        first.PhotoKey.Should().Be("demo/alice.jpg");
+        second.PhotoKey.Should().Be("demo/alice.jpg");
+
+        await using var db = NewContext();
+        var trip = await db.Groups.SingleAsync(g => g.OwnerUserId == first.Id && g.Name == DemoData.TripGroupName, Ct);
+        trip.PhotoKey.Should().Be("demo/trip.jpg");
+        (await db.Expenses.CountAsync(e => e.GroupId == trip.Id && e.ReceiptKey != null, Ct)).Should().Be(3);
+    }
+
+    /// <summary>Keeps files in memory.</summary>
+    private sealed class MemoryStorage : IFileStorage
+    {
+        public Dictionary<string, byte[]> Files { get; } = [];
+
+        public int Saves { get; private set; }
+
+        public bool IsAvailable => true;
+
+        public async Task SaveAsync(string key, Stream content, string contentType, CancellationToken cancellationToken)
+        {
+            using var copy = new MemoryStream();
+            await content.CopyToAsync(copy, cancellationToken);
+            Files[key] = copy.ToArray();
+            Saves++;
+        }
+
+        public Task<Stream?> OpenAsync(string key, CancellationToken cancellationToken) =>
+            Task.FromResult<Stream?>(Files.TryGetValue(key, out var bytes) ? new MemoryStream(bytes) : null);
+
+        public Task DeleteAsync(string key, CancellationToken cancellationToken)
+        {
+            Files.Remove(key);
+            return Task.CompletedTask;
+        }
     }
 }

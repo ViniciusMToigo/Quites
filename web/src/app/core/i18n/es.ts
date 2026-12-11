@@ -6,6 +6,10 @@ export const es: Translation = {
     logout: 'Cerrar sesión',
     language: 'Idioma',
     demoBanner: 'Modo demostración: todo lo que hagas aquí se borra al cerrar sesión.',
+    waking: {
+      title: 'Despertando el servidor…',
+      message: 'Tras un rato sin uso tarda hasta un minuto en responder. ¡Gracias por esperar!',
+    },
   },
   common: {
     close: 'Cerrar',
@@ -316,6 +320,17 @@ export const es: Translation = {
     receiptLoading: 'Cargando el recibo',
     downloadReceipt: 'Descargar',
     receiptFailed: 'El gasto se guardó, pero el recibo no. Intenta adjuntarlo de nuevo.',
+    search: {
+      placeholder: 'Buscar gastos',
+      clear: 'Borrar búsqueda',
+      filters: 'Filtros',
+      category: 'Categoría',
+      person: 'Persona',
+      all: 'Todas',
+      everyone: 'Todos',
+      found: '{{ count }} encontrado(s)',
+      clearAll: 'Borrar',
+    },
   },
   balances: {
     dialogTitle: 'Saldos y pagos',

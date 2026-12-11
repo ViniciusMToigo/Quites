@@ -11,10 +11,10 @@ describe('authInterceptor', () => {
   let http: HttpClient;
   let httpTesting: HttpTestingController;
 
-  function setUp(loggedIn: boolean): void {
+  function setUp(loggedIn: boolean, session: object = sessionFor(ALICE)): void {
     localStorage.clear();
     if (loggedIn) {
-      localStorage.setItem('quites.session', JSON.stringify(sessionFor(ALICE)));
+      localStorage.setItem('quites.session', JSON.stringify(session));
     }
     TestBed.configureTestingModule({
       providers: [
@@ -68,6 +68,72 @@ describe('authInterceptor', () => {
     httpTesting
       .expectOne(`${TEST_CONFIG.apiUrl}/groups`)
       .flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(['/login'], expect.anything());
+  });
+
+  const refreshUrl = `${TEST_CONFIG.authApiUrl}/auth/refresh`;
+  const inAWeek = new Date(Date.now() + 7 * 86_400_000).toISOString();
+  const renewed = {
+    ...sessionFor(ALICE),
+    accessToken: 'new-token',
+    refreshToken: 'refresh-2',
+    refreshTokenExpiresAt: inAWeek,
+  };
+
+  it('renews an expired access token with the refresh token before the request', () => {
+    setUp(true, {
+      ...sessionFor(ALICE, -5),
+      refreshToken: 'refresh-1',
+      refreshTokenExpiresAt: inAWeek,
+    });
+
+    http.get(`${TEST_CONFIG.apiUrl}/groups`).subscribe();
+    const refresh = httpTesting.expectOne(refreshUrl);
+    expect(refresh.request.body).toEqual({ refreshToken: 'refresh-1' });
+    refresh.flush(renewed);
+
+    const request = httpTesting.expectOne(`${TEST_CONFIG.apiUrl}/groups`);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer new-token');
+    request.flush([]);
+  });
+
+  it('retries once with a renewed token when the API rejects the current one', () => {
+    setUp(true, {
+      ...sessionFor(ALICE),
+      refreshToken: 'refresh-1',
+      refreshTokenExpiresAt: inAWeek,
+    });
+    let result: unknown;
+
+    http.get(`${TEST_CONFIG.apiUrl}/groups`).subscribe((body) => (result = body));
+    httpTesting
+      .expectOne(`${TEST_CONFIG.apiUrl}/groups`)
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    httpTesting.expectOne(refreshUrl).flush(renewed);
+    const retry = httpTesting.expectOne(`${TEST_CONFIG.apiUrl}/groups`);
+    expect(retry.request.headers.get('Authorization')).toBe('Bearer new-token');
+    retry.flush(['ok']);
+
+    expect(result).toEqual(['ok']);
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(true);
+  });
+
+  it('logs out when the refresh token is refused too', () => {
+    setUp(true, {
+      ...sessionFor(ALICE),
+      refreshToken: 'refresh-1',
+      refreshTokenExpiresAt: inAWeek,
+    });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    http.get(`${TEST_CONFIG.apiUrl}/groups`).subscribe({ error: () => undefined });
+    httpTesting
+      .expectOne(`${TEST_CONFIG.apiUrl}/groups`)
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    httpTesting.expectOne(refreshUrl).flush(null, { status: 401, statusText: 'Unauthorized' });
+    httpTesting.match(`${TEST_CONFIG.authApiUrl}/auth/logout`).forEach((r) => r.flush(null));
 
     expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
     expect(navigate).toHaveBeenCalledWith(['/login'], expect.anything());

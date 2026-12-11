@@ -71,6 +71,39 @@ describe('ExpensesPanel', () => {
     localStorage.clear();
   });
 
+  it('searches by text without accents, by category and by person', async () => {
+    const element = await renderWith([
+      dinner,
+      {
+        ...dinner,
+        id: 'e2',
+        description: 'Pão de açúcar',
+        paidByUserId: ALICE.id,
+        shares: [{ userId: ALICE.id, amount: 90, value: null }],
+      },
+      { ...dinner, id: 'e3', description: 'Uber' },
+    ]);
+    const shown = () =>
+      [...element.querySelectorAll('.expense .description')].map((e) => e.textContent!.trim());
+    const search = element.querySelector<HTMLInputElement>('.search input')!;
+
+    search.value = 'acucar';
+    search.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(shown()).toEqual(['Pão de açúcar']);
+    expect(element.querySelector('.found')!.textContent).toContain('1 found');
+
+    search.value = 'transport'; // the category's name matches too
+    search.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(shown()).toEqual(['Uber']);
+
+    element.querySelector<HTMLButtonElement>('.clear-filters')!.click();
+    await fixture.whenStable();
+    expect(shown()).toHaveLength(3);
+    expect(element.querySelector('.found')).toBeNull();
+  });
+
   it('shows each expense closed: what it is and what it means for the current user', async () => {
     const element = await renderWith([
       dinner,

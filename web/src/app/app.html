@@ -58,6 +58,20 @@
   </div>
 }
 
+@if (serverWait.waiting()) {
+  <!-- The free server sleeps when idle; say so instead of looking stuck. -->
+  <div class="server-wait" role="status">
+    <mat-progress-bar mode="indeterminate" />
+    <div class="server-wait-text">
+      <mat-icon aria-hidden="true">bedtime</mat-icon>
+      <span>
+        <strong>{{ 'app.waking.title' | transloco }}</strong>
+        {{ 'app.waking.message' | transloco }}
+      </span>
+    </div>
+  </div>
+}
+
 <main class="content">
   <router-outlet />
 </main>

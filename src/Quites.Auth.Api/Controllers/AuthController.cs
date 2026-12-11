@@ -110,6 +110,28 @@ public sealed class AuthController(IAuthService authService, IAccountDeletionSer
         return NoContent();
     }
 
+    /// <summary>
+    /// Trades a refresh token for a new session (access token and refresh token). 401 if the session ended:
+    /// the token is unknown, expired, already used, or the password changed.
+    /// </summary>
+    [HttpPost("refresh")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimiting.PolicyName)]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<AuthResponse>> Refresh(RefreshRequest request, CancellationToken cancellationToken) =>
+        Ok(await authService.RefreshAsync(request, cancellationToken));
+
+    /// <summary>Ends the session of a refresh token (logging out). Always 204.</summary>
+    [HttpPost("logout")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Logout(RefreshRequest request, CancellationToken cancellationToken)
+    {
+        await authService.LogoutAsync(request, cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>Returns the user identified by the access token.</summary>
     [HttpGet("me")]
     [ProducesResponseType<UserDto>(StatusCodes.Status200OK)]

@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, map, tap } from 'rxjs';
+import { Observable, finalize, map, of, shareReplay, tap } from 'rxjs';
 import { APP_CONFIG } from '../config/app-config';
 import {
   AuthResponse,
@@ -132,8 +132,57 @@ export class AuthService {
     );
   }
 
+  /**
+   * An access token that is still good: the current one, or a new one traded for the refresh token
+   * when it is about to expire. Emits null when there is no session left (it ended or can't be renewed).
+   * Several requests at once share a single refresh.
+   */
+  freshAccessToken(): Observable<string | null> {
+    const session = this.session();
+    if (!session || isExpired(session)) {
+      if (session) this.logout();
+      return of(null);
+    }
+    return expiresSoon(session) ? this.refresh() : of(session.accessToken);
+  }
+
+  private refreshing: Observable<string | null> | null = null;
+
+  /**
+   * Trades the refresh token for a new session. Emits the new access token, or null (after logging out)
+   * if the session can't be renewed.
+   */
+  refresh(): Observable<string | null> {
+    const refreshToken = this.session()?.refreshToken;
+    if (!refreshToken) {
+      this.logout();
+      return of(null);
+    }
+    this.refreshing ??= this.http
+      .post<AuthResponse>(`${this.config.authApiUrl}/auth/refresh`, { refreshToken })
+      .pipe(
+        tap({
+          next: (session) => this.start(session),
+          error: (error: unknown) => {
+            // Only a rejected token ends the session: offline, it's kept to try again later.
+            if (error instanceof HttpErrorResponse && error.status === 401) this.logout();
+          },
+        }),
+        map((session) => session.accessToken),
+        finalize(() => (this.refreshing = null)),
+        shareReplay(1),
+      );
+    return this.refreshing;
+  }
+
   logout(): void {
     const session = this.session();
+    if (session?.refreshToken) {
+      // Ends this session on the server too. Not awaited: logging out never waits for the network.
+      this.http
+        .post(`${this.config.authApiUrl}/auth/logout`, { refreshToken: session.refreshToken })
+        .subscribe({ error: () => undefined });
+    }
     if (session?.user.isDemo) {
       // Throws the demo copy away. Not awaited: logging out never waits for the network, and copies
       // that are left behind (offline, closed tab) are deleted by the API after a few hours anyway.
@@ -147,12 +196,12 @@ export class AuthService {
     this.storage.clear();
   }
 
-  /** The token to send to the APIs, or null when logged out or expired. */
+  /** The current access token (maybe expired: see {@link freshAccessToken}), or null when logged out. */
   accessToken(): string | null {
     return this.hasValidSession() ? this.session()!.accessToken : null;
   }
 
-  /** Checks expiry too: a token that expired while the tab was open ends the session. */
+  /** Logged in, with a session that can still be used or renewed (an ended one logs out). */
   hasValidSession(): boolean {
     const session = this.session();
     if (session && isExpired(session)) {
@@ -200,8 +249,15 @@ export class AuthService {
   }
 }
 
+/** The whole session is over: the refresh token (or, without one, the access token) has expired. */
 function isExpired(session: AuthResponse): boolean {
-  return new Date(session.expiresAt).getTime() <= Date.now();
+  const end = session.refreshTokenExpiresAt ?? session.expiresAt;
+  return new Date(end).getTime() <= Date.now();
+}
+
+/** The access token expires within a minute: time to renew it. */
+function expiresSoon(session: AuthResponse): boolean {
+  return new Date(session.expiresAt).getTime() - 60_000 <= Date.now();
 }
 
 /** The login failed only because the e-mail isn't confirmed yet: a code was just sent to it. */

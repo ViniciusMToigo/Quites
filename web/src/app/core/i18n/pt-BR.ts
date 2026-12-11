@@ -6,6 +6,11 @@ export const ptBR: Translation = {
     logout: 'Sair',
     language: 'Idioma',
     demoBanner: 'Modo demonstração: tudo o que você fizer aqui é apagado ao sair.',
+    waking: {
+      title: 'Acordando o servidor…',
+      message:
+        'Depois de um tempo parado ele leva até 1 minuto para responder. Obrigado pela paciência!',
+    },
   },
   common: {
     close: 'Fechar',
@@ -314,6 +319,17 @@ export const ptBR: Translation = {
     receiptLoading: 'Carregando o recibo',
     downloadReceipt: 'Baixar',
     receiptFailed: 'A despesa foi salva, mas o recibo não. Tente anexar de novo.',
+    search: {
+      placeholder: 'Buscar despesas',
+      clear: 'Limpar busca',
+      filters: 'Filtros',
+      category: 'Categoria',
+      person: 'Pessoa',
+      all: 'Todas',
+      everyone: 'Todos',
+      found: '{{ count }} encontrada(s)',
+      clearAll: 'Limpar',
+    },
   },
   balances: {
     dialogTitle: 'Saldos e pagamentos',

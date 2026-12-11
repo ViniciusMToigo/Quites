@@ -31,6 +31,7 @@ public sealed class AccountDeletionService(
     IUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
     IValidator<DeleteAccountRequest> validator,
+    RefreshTokens refreshTokens,
     IFileStorage receipts,
     ILogger<AccountDeletionService> logger) : IAccountDeletionService
 {
@@ -62,6 +63,7 @@ public sealed class AccountDeletionService(
         }
 
         user.Delete();
+        await refreshTokens.RevokeAllAsync(user.Id, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await ReceiptService.DeleteAllQuietlyAsync(receipts, logger, orphanReceipts, cancellationToken);
     }

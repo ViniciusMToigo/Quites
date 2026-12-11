@@ -33,6 +33,8 @@ public static class DependencyInjection
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
         services.AddScoped<ISettlementRepository, SettlementRepository>();
         services.AddScoped<IOneTimeCodeRepository, OneTimeCodeRepository>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<DemoAssets>();
         services.AddScoped<DemoSandbox>();
         services.AddScoped<IDemoSandbox>(provider => provider.GetRequiredService<DemoSandbox>());
 

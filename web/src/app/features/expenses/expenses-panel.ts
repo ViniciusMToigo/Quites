@@ -6,16 +6,18 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Observable, catchError, filter, from, of, switchMap, map } from 'rxjs';
 import { ExpensesApi } from '../../core/api/expenses-api';
 import { AuthService } from '../../core/auth/auth.service';
-import { categoryIcon, categoryOf } from '../../core/categories/categories';
+import { CATEGORIES, categoryIcon, categoryOf } from '../../core/categories/categories';
 import { shrinkImage } from '../../core/files/shrink-image';
 import { errorKey } from '../../core/http/problem-details';
 import { LanguageService } from '../../core/i18n/language';
 import { MoneyPipe } from '../../core/i18n/money.pipe';
-import { Expense, ExpenseRequest, Group } from '../../core/models/api.models';
+import { Expense, ExpenseCategory, ExpenseRequest, Group } from '../../core/models/api.models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
 import { BalancesDialog } from '../balances/balances-dialog';
 import { ExpenseDialog, ExpenseDialogData, ExpenseDialogResult } from './expense-dialog';
@@ -33,6 +35,8 @@ import { Notifier } from '../../shared/notifier';
     MatIconModule,
     MatProgressBarModule,
     MatTooltipModule,
+    MatFormFieldModule,
+    MatSelectModule,
   ],
   templateUrl: './expenses-panel.html',
   styleUrl: './expenses-panel.scss',
@@ -81,10 +85,60 @@ export class ExpensesPanel {
 
   protected readonly me = computed(() => this.auth.currentUser()?.id);
 
-  /** The expenses (already newest first) in one section per month. */
+  protected readonly categories = CATEGORIES;
+  /** Text typed in the search box: matches the description, the category name or who paid. */
+  protected readonly query = signal('');
+  protected readonly categoryFilter = signal<ExpenseCategory | null>(null);
+  /** Expenses this person paid or takes part in. */
+  protected readonly personFilter = signal<string | null>(null);
+  protected readonly showFilters = signal(false);
+
+  protected readonly filtering = computed(
+    () => !!this.query().trim() || this.categoryFilter() !== null || this.personFilter() !== null,
+  );
+
+  /** The expenses that match the search and filters (all of them without any). */
+  protected readonly filtered = computed(() => {
+    const all = this.expenses.hasValue() ? this.expenses.value() : [];
+    const words = plainText(this.query()).split(' ').filter(Boolean);
+    const category = this.categoryFilter();
+    const person = this.personFilter();
+    return all.filter((expense) => {
+      const kind = categoryOf(expense);
+      if (category && kind !== category) return false;
+      if (
+        person &&
+        expense.paidByUserId !== person &&
+        !expense.shares.some((share) => share.userId === person)
+      ) {
+        return false;
+      }
+      if (words.length === 0) return true;
+      const text = plainText(
+        [
+          expense.description,
+          this.language.translate(`categories.${kind}`),
+          this.nameOf(expense.paidByUserId),
+        ].join(' '),
+      );
+      return words.every((word) => text.includes(word));
+    });
+  });
+
+  protected readonly filteredTotal = computed(() =>
+    this.filtered().reduce((sum, expense) => sum + expense.amount, 0),
+  );
+
+  protected clearFilters(): void {
+    this.query.set('');
+    this.categoryFilter.set(null);
+    this.personFilter.set(null);
+  }
+
+  /** The expenses shown (already newest first) in one section per month. */
   protected readonly months = computed(() => {
     const months: { key: string; date: string; expenses: Expense[] }[] = [];
-    for (const expense of this.expenses.hasValue() ? this.expenses.value() : []) {
+    for (const expense of this.filtered()) {
       const key = expense.date.slice(0, 7); // yyyy-MM
       if (months.at(-1)?.key !== key) {
         months.push({ key, date: `${key}-01`, expenses: [] });
@@ -308,4 +362,14 @@ export class ExpensesPanel {
   private showError(error: unknown): void {
     this.notifier.error(this.language.translate(errorKey(error)));
   }
+}
+
+/** Lower case, no accents, single spaces: "Jantar à beira-mar" matches "jantar a beira mar". */
+function plainText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 }

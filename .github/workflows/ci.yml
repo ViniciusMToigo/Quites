@@ -5,9 +5,15 @@ on:
     branches: [main]
   pull_request:
 
+# A newer push to the same branch cancels the run still going for the older one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -23,10 +29,35 @@ jobs:
 
       # Docker is available on ubuntu-latest, so Testcontainers works here.
       - name: Test
-        run: dotnet test --no-build --configuration Release --collect:"XPlat Code Coverage"
+        run: >
+          dotnet test --no-build --configuration Release
+          --logger "trx;LogFilePrefix=results" --results-directory test-results
+          --collect:"XPlat Code Coverage"
+
+      # Shows how many tests passed (and which failed) on the run's summary page.
+      - name: Test summary
+        if: always()
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import glob, xml.etree.ElementTree as ET
+          ns = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
+          print('| Project | Passed | Failed |\n|---|---|---|')
+          failures = []
+          for path in sorted(glob.glob('test-results/*.trx')):
+              root = ET.parse(path).getroot()
+              counters = root.find('.//t:Counters', ns).attrib
+              name = root.find('.//t:UnitTest', ns).attrib['storage'].split('/')[-1].replace('.dll', '')
+              print(f"| {name} | {counters['passed']} | {counters['failed']} |")
+              for result in root.findall('.//t:UnitTestResult', ns):
+                  if result.attrib.get('outcome') == 'Failed':
+                      failures.append(result.attrib['testName'])
+          if failures:
+              print('\n**Failed:**\n' + '\n'.join(f'- `{name}`' for name in failures))
+          EOF
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -50,3 +81,55 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-build
+          path: web/dist/web/browser
+          retention-days: 3
+
+  # Builds the Android app from the web build: catches a broken native project (a plugin added without
+  # `cap sync`, a Gradle error) before it reaches a phone. The APK is kept for a week to install by hand.
+  android:
+    needs: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install
+        run: npm ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-build
+          path: web/dist/web/browser
+
+      - name: Sync the web build into the Android project
+        run: npx cap sync android
+
+      - name: Build the debug APK
+        working-directory: web/android
+        # Committed from Windows, gradlew may lack the executable bit.
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quites-debug-apk
+          path: web/android/app/build/outputs/apk/debug/*.apk
+          retention-days: 7

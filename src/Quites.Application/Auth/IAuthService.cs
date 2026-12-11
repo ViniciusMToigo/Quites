@@ -45,6 +45,15 @@ public interface IAuthService
     /// <summary>Creates a private copy of the demo data and logs in as its Alice.</summary>
     Task<AuthResponse> StartDemoAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Trades a refresh token for a new access token and a new refresh token (the old one stops working).
+    /// 401 if it is unknown, expired or already used; reusing one ends all the user's sessions.
+    /// </summary>
+    Task<AuthResponse> RefreshAsync(RefreshRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Ends the session of this refresh token. Unknown tokens are ignored.</summary>
+    Task LogoutAsync(RefreshRequest request, CancellationToken cancellationToken);
+
     /// <summary>Deletes the current user's demo copy. Does nothing for a real account.</summary>
     Task EndDemoAsync(Guid userId, CancellationToken cancellationToken);
 }

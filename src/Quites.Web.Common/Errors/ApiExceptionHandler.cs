@@ -25,6 +25,7 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
         {
             ValidationException validation => ToValidationProblem(validation),
             DomainException => Problem(StatusCodes.Status400BadRequest, "Business rule violated", exception.Message),
+            InvalidRefreshTokenException => Problem(StatusCodes.Status401Unauthorized, "Session ended", exception.Message),
             InvalidCredentialsException => Problem(StatusCodes.Status401Unauthorized, "Authentication failed", exception.Message),
             EmailNotConfirmedException => Problem(StatusCodes.Status403Forbidden, EmailNotConfirmedTitle, exception.Message),
             InvalidCodeException => Problem(StatusCodes.Status400BadRequest, "Invalid code", exception.Message),

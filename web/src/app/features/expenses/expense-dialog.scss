@@ -53,7 +53,7 @@
   width: 76px;
   padding: 6px 8px;
   border: 1px solid var(--mat-sys-outline);
-  border-radius: 8px;
+  border-radius: var(--quites-radius-small);
   background: transparent;
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-body-medium);

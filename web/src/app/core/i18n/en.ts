@@ -9,6 +9,10 @@ export const en = {
     logout: 'Log out',
     language: 'Language',
     demoBanner: 'Demo mode: everything you do here is deleted when you log out.',
+    waking: {
+      title: 'Waking up the server…',
+      message: 'After a while unused it takes up to a minute to answer. Thanks for waiting!',
+    },
   },
   common: {
     close: 'Close',
@@ -318,6 +322,17 @@ export const en = {
     receiptLoading: 'Loading the receipt',
     downloadReceipt: 'Download',
     receiptFailed: "The expense was saved, but the receipt wasn't. Try attaching it again.",
+    search: {
+      placeholder: 'Search expenses',
+      clear: 'Clear search',
+      filters: 'Filters',
+      category: 'Category',
+      person: 'Person',
+      all: 'All',
+      everyone: 'Everyone',
+      found: '{{ count }} found',
+      clearAll: 'Clear',
+    },
   },
   balances: {
     dialogTitle: 'Balances and payments',

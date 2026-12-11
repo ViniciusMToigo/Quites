@@ -23,6 +23,7 @@ public class AuthServiceTests
     private readonly ITokenService _tokens = Substitute.For<ITokenService>();
     private readonly IDemoSandbox _demo = Substitute.For<IDemoSandbox>();
     private readonly InMemoryCodes _codes = new();
+    private readonly InMemoryRefreshTokens _refreshTokens = new();
     private readonly CapturingEmailSender _emails = new();
     private readonly ManualClock _clock = new();
     private readonly AuthService _sut;
@@ -38,6 +39,7 @@ public class AuthServiceTests
         _sut = new AuthService(
             _users, _unitOfWork, _hasher, _tokens, _demo,
             new EmailCodes(_codes, _unitOfWork, _emails, _clock),
+            new RefreshTokens(_refreshTokens, _unitOfWork, _clock),
             new RegisterRequestValidator(), new LoginRequestValidator(), new VerifyEmailRequestValidator(),
             new EmailRequestValidator(), new ResetPasswordRequestValidator(), new UpdateProfileRequestValidator(),
             new ChangePasswordRequestValidator(), new UpdatePixKeyRequestValidator());
@@ -466,6 +468,66 @@ public class AuthServiceTests
         await act.Should().ThrowAsync<ValidationException>();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Login_GivesARefreshTokenThatTradesForANewSession()
+    {
+        var alice = ConfirmedAlice();
+        _users.GetByIdAsync(alice.Id, Ct).Returns(alice);
+        var login = await _sut.LoginAsync(new LoginRequest("alice@example.com", "Passw0rd!"), null, Ct);
+
+        var refreshed = await _sut.RefreshAsync(new RefreshRequest(login.RefreshToken), Ct);
+
+        login.RefreshToken.Should().NotBeNullOrEmpty();
+        login.RefreshTokenExpiresAt.Should().BeAfter(login.ExpiresAt);
+        refreshed.RefreshToken.Should().NotBe(login.RefreshToken);
+        refreshed.AccessToken.Should().Be(Token.Token);
+    }
+
+    [Fact]
+    public async Task RefreshAsync_ReusingAnOldToken_EndsEverySession()
+    {
+        var alice = ConfirmedAlice();
+        _users.GetByIdAsync(alice.Id, Ct).Returns(alice);
+        var login = await _sut.LoginAsync(new LoginRequest("alice@example.com", "Passw0rd!"), null, Ct);
+        var refreshed = await _sut.RefreshAsync(new RefreshRequest(login.RefreshToken), Ct);
+
+        var reuse = () => _sut.RefreshAsync(new RefreshRequest(login.RefreshToken), Ct);
+        var afterTheft = () => _sut.RefreshAsync(new RefreshRequest(refreshed.RefreshToken), Ct);
+
+        await reuse.Should().ThrowAsync<InvalidRefreshTokenException>();
+        await afterTheft.Should().ThrowAsync<InvalidRefreshTokenException>("the stolen family is revoked");
+    }
+
+    [Fact]
+    public async Task RefreshAsync_AfterLogoutOrExpiry_Fails()
+    {
+        var alice = ConfirmedAlice();
+        _users.GetByIdAsync(alice.Id, Ct).Returns(alice);
+        var first = await _sut.LoginAsync(new LoginRequest("alice@example.com", "Passw0rd!"), null, Ct);
+        var second = await _sut.LoginAsync(new LoginRequest("alice@example.com", "Passw0rd!"), null, Ct);
+
+        await _sut.LogoutAsync(new RefreshRequest(first.RefreshToken), Ct);
+        _clock.Advance(RefreshTokens.Lifetime + TimeSpan.FromMinutes(1));
+
+        await ((Func<Task>)(() => _sut.RefreshAsync(new RefreshRequest(first.RefreshToken), Ct)))
+            .Should().ThrowAsync<InvalidRefreshTokenException>();
+        await ((Func<Task>)(() => _sut.RefreshAsync(new RefreshRequest(second.RefreshToken), Ct)))
+            .Should().ThrowAsync<InvalidRefreshTokenException>();
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_EndsTheOtherSessions()
+    {
+        var alice = ConfirmedAlice();
+        _users.GetByIdAsync(alice.Id, Ct).Returns(alice);
+        var login = await _sut.LoginAsync(new LoginRequest("alice@example.com", "Passw0rd!"), null, Ct);
+
+        await _sut.ChangePasswordAsync(alice.Id, new ChangePasswordRequest("Passw0rd!", "N3wPassword"), Ct);
+
+        var act = () => _sut.RefreshAsync(new RefreshRequest(login.RefreshToken), Ct);
+        await act.Should().ThrowAsync<InvalidRefreshTokenException>();
+    }
 }
 
 /// <summary>Keeps codes in a list, like the real repository: removals apply right away.</summary>
@@ -512,4 +574,21 @@ internal sealed class ManualClock : TimeProvider
     public override DateTimeOffset GetUtcNow() => _now;
 
     public void Advance(TimeSpan by) => _now += by;
+}
+
+/// <summary>Keeps refresh tokens in a list, like the real repository.</summary>
+internal sealed class InMemoryRefreshTokens : IRefreshTokenRepository
+{
+    public List<RefreshToken> All { get; } = [];
+
+    public Task<RefreshToken?> GetByHashAsync(string tokenHash, CancellationToken cancellationToken) =>
+        Task.FromResult(All.FirstOrDefault(t => t.TokenHash == tokenHash));
+
+    public void Add(RefreshToken token) => All.Add(token);
+
+    public Task RevokeAllAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        All.Where(t => t.UserId == userId).ToList().ForEach(t => t.Revoke(now));
+        return Task.CompletedTask;
+    }
 }

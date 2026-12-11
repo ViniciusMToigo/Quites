@@ -41,12 +41,13 @@ ul {
   align-items: center;
   gap: 8px;
   padding: 12px 16px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 12px;
+  border: 0;
+  background: var(--quites-card-background);
+  border-radius: var(--quites-radius-card);
 }
 
 .transfer {
-  background: var(--mat-sys-surface-container-low);
+  background: var(--mat-sys-surface-container);
 
   .arrow {
     display: flex;

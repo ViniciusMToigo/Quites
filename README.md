@@ -260,6 +260,7 @@ Click **"Try the demo"** on the login page: no account or password needed. The A
 - **"Trip to Floripa"**: Alice, Bob and Carol, managed by Alice, 5 expenses (one only for Alice and Bob), and a payment from Carol to Alice.
 - **"Apartment 42"**: Bob and Alice, managed by Bob, 4 expenses (one split 40% / 60%). Bob paid the rent, so Alice owes him and can try "Pay with Pix" (Bob and Carol have made-up random Pix keys).
 - **"Summer house"**: Alice, Bob and Carol, managed by Alice, 30 expenses over two months, to see the app with a long list.
+- Everyone has a profile picture, each group a cover, and three expenses of the trip a receipt. These pictures ship inside `Quites.Infrastructure` (`Persistence/DemoAssets`) and go to the file storage once, under `demo/`: every copy points to the same files, which are never deleted. Without file storage the demo simply has no pictures.
 
 A banner shows the app is in demo mode. Everything done there stays in that copy: other visitors never see it, and **logging out deletes it**. Copies of visitors who leave without logging out are deleted after 6 hours. Demo people are sealed off: a visitor can't add real users to a demo group, and real users can't add demo people (see `DemoSandbox` in `Quites.Infrastructure`).
 
@@ -384,6 +385,10 @@ web/src/app/
 - **Settings page** (the account icon in the top bar): change your name and password, Pix key, appearance (same as the device, light or dark; remembered on the device), language, sign out and delete the account. Colors use CSS `light-dark()`, so the whole app follows the chosen scheme.
 - **Categories** (`core/categories`): the app picks an expense's category from words in its description, in the three languages ("Uber", "jantar", "Airbnb"…), until one is chosen by hand; only a hand-picked category is stored. The summary and the CSV export are built in the browser from the expenses already loaded.
 - **Receipts:** photos are shrunk in the browser (longest side 1600 px, JPEG) before upload, so a 5 MB phone photo becomes a few hundred KB. The API keeps them in Cloudflare R2 (S3-compatible API), under `receipts/{group}/{expense}/`, and deletes them with their expense or group.
+- **Sessions:** logging in returns an access token (one hour) and a refresh token (60 days, stored hashed, rotated on each use). The interceptor renews the access token shortly before it expires, and retries once when an API rejects it, so the app stays logged in as long as it is opened at least every two months. Changing or resetting the password, and deleting the account, end every session.
+- **Search and filters:** the expense list searches the description, the category and who paid (ignoring accents), and filters by category and by person, showing how many match and their total.
+- **Slow server:** on Render's free plan an idle API sleeps. When a request takes more than 3 seconds, a banner says the server is waking up (`ServerWait`) instead of the page looking stuck.
+- **Look:** rounded, soft components: cards on a tonal background instead of outlines, rounded text fields with a focus ring, rounded menus and messages (shape tokens in `styles.scss`).
 - **Photos:** shrunk in the browser (profile 512 px, cover 1600 px) and stored in R2 like receipts. Reading them needs the token, so `PhotoCache` fetches each one once and keeps an object URL; `<app-avatar>` shows the photo, else the initials.
 - **Sharing and files:** in the Android app, invite links and exported files go through the system share sheet (`@capacitor/share`, `@capacitor/filesystem`); in browsers, the Web Share API or the clipboard, and a normal download.
 - **Pix** (`core/pix/pix.ts`): keys are typed by kind (CPF, CNPJ, phone, e-mail, random) and stored normalized; the API checks the same rules (`PixKeys` in the domain, CPF and CNPJ check digits included). The payment code is a static BR Code (the Central Bank's EMV format with a CRC-16 checksum) built in the browser and drawn as a QR code with [uqr](https://github.com/unjs/uqr); no bank integration is needed. "I paid" records the payment.
@@ -407,6 +412,8 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 | POST | `/api/auth/reset-password` | public | 200 + token | `{ email, code, newPassword }`: sets the password (and confirms the e-mail) and logs in. 400 wrong code or weak password |
 | POST | `/api/auth/demo` | public | 200 + token | creates a private demo copy and logs in as its Alice; 429 too many attempts |
 | DELETE | `/api/auth/demo` | token | 204 | deletes the current user's demo copy (nothing for a real account) |
+| POST | `/api/auth/refresh` | public | 200 + token | `{ refreshToken }`: a new session (access and refresh token); each refresh token works once. 401 unknown, expired or already used (reusing one ends every session of that user) |
+| POST | `/api/auth/logout` | public | 204 | `{ refreshToken }`: ends that session |
 | GET | `/api/auth/me` | token | 200 user | 401 |
 | PUT | `/api/auth/me` | token | 200 user | `{ name }`: renames the account. 400 validation |
 | POST | `/api/auth/change-password` | token | 204 | `{ currentPassword, newPassword }`. 400 wrong current password or weak new one, 403 demo account |
@@ -454,25 +461,25 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 ## Tests
 
 ```bash
-dotnet test                       # backend: 447 tests (Docker must be running)
-cd web && npm test                # frontend: 168 tests (watch mode)
+dotnet test                       # backend: 456 tests (Docker must be running)
+cd web && npm test                # frontend: 173 tests (watch mode)
 cd web && npm run test:ci         # frontend, single run
 ```
 
 | Project | Kind | What it covers |
 |---|---|---|
-| `Quites.Domain.Tests` (162) | unit | splitting to the cent (equal, amounts, percentages, shares), balances, debt simplification, entity invariants, Pix keys |
-| `Quites.Application.Tests` (190) | unit, NSubstitute fakes | use cases, authorization rules (who manages, leaving with a zero balance), e-mail codes (expiry, attempts, cooldown), account deletion, invites, receipts, photos, Pix keys shown only to whoever pays, validators |
-| `Quites.Infrastructure.Tests` (38) | integration, **real PostgreSQL via Testcontainers** | mappings, repositories, cascades, unique e-mail, demo copies (create, delete, clean up); PBKDF2, JWT and Brevo sender unit tests |
-| `Quites.Auth.Api.Tests` (20) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | status codes, ProblemDetails, tokens, e-mail confirmation and password reset (with a fake e-mail sender), login rate limit |
+| `Quites.Domain.Tests` (164) | unit | splitting to the cent (equal, amounts, percentages, shares), balances, debt simplification, entity invariants, Pix keys |
+| `Quites.Application.Tests` (195) | unit, NSubstitute fakes | use cases, authorization rules (who manages, leaving with a zero balance), e-mail codes (expiry, attempts, cooldown), account deletion, invites, receipts, photos, Pix keys shown only to whoever pays, refresh token rotation, validators |
+| `Quites.Infrastructure.Tests` (39) | integration, **real PostgreSQL via Testcontainers** | mappings, repositories, cascades, unique e-mail, demo copies (create, delete, clean up, shared pictures); PBKDF2, JWT and Brevo sender unit tests |
+| `Quites.Auth.Api.Tests` (21) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | status codes, ProblemDetails, tokens, e-mail confirmation and password reset (with a fake e-mail sender), refresh and logout, login rate limit |
 | `Quites.Api.Tests` (37) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, invite links, receipt and photo upload and download, production startup |
-| `web` (168) | unit, Vitest | auth service, session storage, interceptor, guards, API clients, i18n, theme, split preview, categories, CSV export, Pix keys and payment code (checked against the Central Bank's example), pages and dialogs |
+| `web` (173) | unit, Vitest | auth service, session storage, interceptor (token renewal), guards, API clients, i18n, theme, split preview, categories, CSV export, Pix keys and payment code (checked against the Central Bank's example), pages and dialogs |
 
 **TDD.** Every backend layer was written test-first. The git history shows each step as a `test:` commit (failing tests and stubs) followed by a `feat:` commit (implementation).
 
 **Why integration tests against a real database?** An in-memory provider doesn't enforce unique indexes, cascades or `numeric` precision. Testcontainers starts a disposable PostgreSQL 16, the same engine as production, and destroys it after the run.
 
-**CI.** GitHub Actions runs the backend and frontend test suites and the production build on every push (`.github/workflows/ci.yml`).
+**CI.** GitHub Actions runs on every push (`.github/workflows/ci.yml`): the backend tests (with a table of results on the run's page), the frontend format check, tests and production build, and then the Android app (a debug APK kept for a week, to install by hand).
 
 ---
 

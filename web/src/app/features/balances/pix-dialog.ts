@@ -68,7 +68,7 @@ export interface PixDialogData {
     .qr {
       width: min(240px, 60vw);
       padding: 8px;
-      border-radius: 8px;
+      border-radius: var(--quites-radius-small);
       background: #fff;
       line-height: 0;
     }

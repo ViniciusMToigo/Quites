@@ -27,6 +27,63 @@ html {
   // The app's own colors for money: green when someone gets money back, red when they owe.
   --quites-receive: light-dark(#1b7f3b, #7fd893);
   --quites-pay: var(--mat-sys-error);
+
+  // Rounded, soft shapes everywhere: cards and lists, smaller pieces, and pop-ups.
+  --quites-radius-card: 20px;
+  --quites-radius-small: 12px;
+  --quites-card-background: var(--mat-sys-surface-container-low);
+
+  @include mat.card-overrides(
+    (
+      elevated-container-shape: 20px,
+      outlined-container-shape: 20px,
+      filled-container-shape: 20px,
+    )
+  );
+  @include mat.menu-overrides(
+    (
+      container-shape: 16px,
+    )
+  );
+  @include mat.snack-bar-overrides(
+    (
+      container-shape: 16px,
+    )
+  );
+  @include mat.dialog-overrides(
+    (
+      container-shape: 28px,
+    )
+  );
+  // Text fields: a soft rounded box instead of a box with an underline (the focus shows as a ring).
+  @include mat.form-field-overrides(
+    (
+      filled-active-indicator-height: 0,
+      filled-focus-active-indicator-height: 0,
+      filled-container-shape: 16px,
+      outlined-container-shape: 16px,
+    )
+  );
+}
+
+.mat-mdc-form-field .mdc-text-field--filled {
+  // The filled shape only rounds the top corners; round the bottom too.
+  border-radius: 16px;
+  transition: box-shadow 120ms ease;
+}
+
+.mat-mdc-form-field.mat-focused .mdc-text-field--filled {
+  box-shadow: inset 0 0 0 2px var(--mat-sys-primary);
+}
+
+.mat-mdc-form-field.mat-form-field-invalid .mdc-text-field--filled {
+  box-shadow: inset 0 0 0 2px var(--mat-sys-error);
+}
+
+// Drop-down lists of selects and autocompletes.
+div.mat-mdc-select-panel {
+  border-radius: 16px;
+  padding: 8px 0;
 }
 
 body {
