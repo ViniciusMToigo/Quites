@@ -16,6 +16,7 @@ import { LANGUAGES, LanguageService } from '../../core/i18n/language';
 import { THEME_MODES, ThemeService } from '../../core/theme/theme';
 import { shrinkImage } from '../../core/files/shrink-image';
 import { Avatar } from '../../shared/avatar';
+import { InstallCard } from '../../shared/install-card';
 import { Notifier } from '../../shared/notifier';
 import { ChangePasswordDialog } from './change-password-dialog';
 import { DeleteAccountDialog } from './delete-account-dialog';
@@ -35,6 +36,7 @@ import { PixKeyDialog } from './pix-key-dialog';
     MatRadioModule,
     TranslocoPipe,
     Avatar,
+    InstallCard,
   ],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',

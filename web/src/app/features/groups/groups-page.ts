@@ -14,6 +14,7 @@ import { errorKey } from '../../core/http/problem-details';
 
 /** Lists the user's groups and creates new ones (their currency is chosen on the group's page). */
 import { Avatar } from '../../shared/avatar';
+import { InstallCard } from '../../shared/install-card';
 
 @Component({
   selector: 'app-groups-page',
@@ -28,6 +29,7 @@ import { Avatar } from '../../shared/avatar';
     MatProgressBarModule,
     TranslocoPipe,
     Avatar,
+    InstallCard,
   ],
   templateUrl: './groups-page.html',
   styleUrl: './groups-page.scss',

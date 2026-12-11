@@ -5,6 +5,8 @@
 
 <h1>{{ 'settings.title' | transloco }}</h1>
 
+<app-install-card class="install" />
+
 @if (auth.currentUser(); as user) {
   <section>
     <h2>{{ 'settings.account' | transloco }}</h2>

@@ -409,4 +409,15 @@ export const ptBR: Translation = {
     paidBy: 'Pago por',
     share: 'Parte de {{ name }}',
   },
+  install: {
+    title: 'Instale o Quites',
+    why: 'Abra direto da tela inicial, em tela cheia, como um app.',
+    button: 'Instalar',
+    how: 'Como?',
+    later: 'Agora não',
+    iosStep1: 'Toque em Compartilhar',
+    iosStep2: 'e depois em "Adicionar à Tela de Início".',
+    updateReady: 'Uma nova versão do Quites está pronta.',
+    update: 'Atualizar',
+  },
 };

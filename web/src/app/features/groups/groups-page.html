@@ -3,6 +3,8 @@
   <p>{{ 'groups.subtitle' | transloco }}</p>
 </header>
 
+<app-install-card class="install" [dismissible]="true" />
+
 <mat-card appearance="outlined" class="create-card">
   <form class="create-form" [formGroup]="form" (ngSubmit)="create()">
     <mat-form-field subscriptSizing="dynamic">

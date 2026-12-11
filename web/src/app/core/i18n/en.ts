@@ -412,6 +412,17 @@ export const en = {
     paidBy: 'Paid by',
     share: 'Share of {{ name }}',
   },
+  install: {
+    title: 'Install Quites',
+    why: 'Open it from your home screen, full screen, like any app.',
+    button: 'Install',
+    how: 'How?',
+    later: 'Not now',
+    iosStep1: 'Tap Share',
+    iosStep2: 'then "Add to Home Screen".',
+    updateReady: 'A new version of Quites is ready.',
+    update: 'Update',
+  },
 };
 
 type Texts<T> = { [K in keyof T]: T[K] extends string ? string : Texts<T[K]> };

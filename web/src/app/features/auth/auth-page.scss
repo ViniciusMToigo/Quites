@@ -1,6 +1,7 @@
 :host {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   padding-top: 24px;
 }
 
@@ -71,4 +72,11 @@ mat-card-actions {
 .code {
   font-size: 1.5rem;
   letter-spacing: 0.4em;
+}
+
+.install {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin-top: 16px;
 }

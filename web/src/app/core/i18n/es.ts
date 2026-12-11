@@ -411,4 +411,15 @@ export const es: Translation = {
     paidBy: 'Pagado por',
     share: 'Parte de {{ name }}',
   },
+  install: {
+    title: 'Instala Quites',
+    why: 'Ábrelo desde la pantalla de inicio, a pantalla completa, como una app.',
+    button: 'Instalar',
+    how: '¿Cómo?',
+    later: 'Ahora no',
+    iosStep1: 'Toca Compartir',
+    iosStep2: 'y luego "Agregar a inicio".',
+    updateReady: 'Hay una nueva versión de Quites lista.',
+    update: 'Actualizar',
+  },
 };

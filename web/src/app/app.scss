@@ -126,3 +126,9 @@
     display: block;
   }
 }
+
+// In the banners, long text must not squeeze the icon (a flex item shrinks, and the icon gets cut).
+.demo-banner mat-icon,
+.server-wait-text mat-icon {
+  flex-shrink: 0;
+}

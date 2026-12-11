@@ -390,6 +390,7 @@ web/src/app/
 - **Slow server:** on Render's free plan an idle API sleeps. When a request takes more than 3 seconds, a banner says the server is waking up (`ServerWait`) instead of the page looking stuck.
 - **Look:** rounded, soft components: cards on a tonal background instead of outlines, rounded text fields with a focus ring, rounded menus and messages (shape tokens in `styles.scss`).
 - **Photos:** shrunk in the browser (profile 512 px, cover 1600 px) and stored in R2 like receipts. Reading them needs the token, so `PhotoCache` fetches each one once and keeps an object URL; `<app-avatar>` shows the photo, else the initials.
+- **Installable web app (PWA):** a manifest (`public/manifest.webmanifest`, icons in `public/icons`) and Angular's service worker (`ngsw-config.json`, production builds only) let people install Quites from the browser, with its own icon and full screen, and open it even with a bad connection (the data still comes from the APIs). `AppInstall` keeps the browser's install offer for the "Install" card (login, groups and settings pages), shows the steps on iPhone (Share → Add to Home Screen), and offers to reload when a new version is ready. `render.yaml` serves the service worker files with `Cache-Control: no-cache`.
 - **Sharing and files:** in the Android app, invite links and exported files go through the system share sheet (`@capacitor/share`, `@capacitor/filesystem`); in browsers, the Web Share API or the clipboard, and a normal download.
 - **Pix** (`core/pix/pix.ts`): keys are typed by kind (CPF, CNPJ, phone, e-mail, random) and stored normalized; the API checks the same rules (`PixKeys` in the domain, CPF and CNPJ check digits included). The payment code is a static BR Code (the Central Bank's EMV format with a CRC-16 checksum) built in the browser and drawn as a QR code with [uqr](https://github.com/unjs/uqr); no bank integration is needed. "I paid" records the payment.
 
@@ -462,7 +463,7 @@ All errors use the [RFC 9457 ProblemDetails](https://www.rfc-editor.org/rfc/rfc9
 
 ```bash
 dotnet test                       # backend: 456 tests (Docker must be running)
-cd web && npm test                # frontend: 173 tests (watch mode)
+cd web && npm test                # frontend: 175 tests (watch mode)
 cd web && npm run test:ci         # frontend, single run
 ```
 
@@ -473,7 +474,7 @@ cd web && npm run test:ci         # frontend, single run
 | `Quites.Infrastructure.Tests` (39) | integration, **real PostgreSQL via Testcontainers** | mappings, repositories, cascades, unique e-mail, demo copies (create, delete, clean up, shared pictures); PBKDF2, JWT and Brevo sender unit tests |
 | `Quites.Auth.Api.Tests` (21) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | status codes, ProblemDetails, tokens, e-mail confirmation and password reset (with a fake e-mail sender), refresh and logout, login rate limit |
 | `Quites.Api.Tests` (37) | end-to-end HTTP, `WebApplicationFactory` + Testcontainers | full CRUD lifecycle, access rules, balances, invite links, receipt and photo upload and download, production startup |
-| `web` (173) | unit, Vitest | auth service, session storage, interceptor (token renewal), guards, API clients, i18n, theme, split preview, categories, CSV export, Pix keys and payment code (checked against the Central Bank's example), pages and dialogs |
+| `web` (175) | unit, Vitest | auth service, session storage, interceptor (token renewal), guards, API clients, i18n, theme, split preview, categories, CSV export, Pix keys and payment code (checked against the Central Bank's example), pages and dialogs |
 
 **TDD.** Every backend layer was written test-first. The git history shows each step as a `test:` commit (failing tests and stubs) followed by a `feat:` commit (implementation).
 

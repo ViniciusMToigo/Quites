@@ -6,8 +6,18 @@
     <meta name="description" content="Split shared expenses with your groups." />
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#1b8a5a" />
+    <!-- Installable app (PWA): name, icons and colors in the manifest; offline shell by the service worker. -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#026e00" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1d211c" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+    <!-- iPhone: icon and full-screen look when added to the home screen. -->
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Quites" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

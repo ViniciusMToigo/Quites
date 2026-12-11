@@ -11,6 +11,8 @@ import { AuthService, isEmailNotConfirmed } from '../../core/auth/auth.service';
 import { errorKey } from '../../core/http/problem-details';
 import { TranslocoPipe } from '@jsverse/transloco';
 
+import { InstallCard } from '../../shared/install-card';
+
 @Component({
   selector: 'app-login-page',
   imports: [
@@ -23,6 +25,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     MatIconModule,
     MatProgressBarModule,
     TranslocoPipe,
+    InstallCard,
   ],
   templateUrl: './login-page.html',
   styleUrl: './auth-page.scss',
