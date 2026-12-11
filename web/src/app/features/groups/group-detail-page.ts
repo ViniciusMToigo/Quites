@@ -31,6 +31,7 @@ import { todayIso } from '../expenses/expense-dialog';
 import { PhotosApi } from '../../core/api/photos-api';
 import { shrinkImage } from '../../core/files/shrink-image';
 import { CoverPhoto } from '../../shared/cover-photo';
+import { Avatar } from '../../shared/avatar';
 
 @Component({
   selector: 'app-group-detail-page',
@@ -43,6 +44,7 @@ import { CoverPhoto } from '../../shared/cover-photo';
     TranslocoPipe,
     ExpensesPanel,
     CoverPhoto,
+    Avatar,
   ],
   templateUrl: './group-detail-page.html',
   styleUrl: './group-detail-page.scss',

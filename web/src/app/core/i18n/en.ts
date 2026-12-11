@@ -158,6 +158,7 @@ export const en = {
     loading: 'Loading group',
     notFound: "This group doesn't exist or you're not a member of it.",
     options: 'Group options',
+    viewMembers: 'View members',
     rename: 'Rename',
     renameTitle: 'Rename group',
     nameLabel: 'Group name',

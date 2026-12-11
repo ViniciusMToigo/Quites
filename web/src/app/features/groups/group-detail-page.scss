@@ -23,7 +23,27 @@
 }
 
 .members-link {
-  color: var(--mat-sys-on-surface-variant);
+  --avatar-size: 24px;
+  margin-top: 8px;
+  padding-inline: 8px 12px;
+
+  .faces {
+    display: inline-flex;
+    margin-right: 6px;
+
+    app-avatar {
+      /* Overlapping faces, each ringed with the page colour. */
+      box-shadow: 0 0 0 2px var(--mat-sys-surface);
+
+      & + app-avatar {
+        margin-left: -8px;
+      }
+    }
+  }
+
+  .add {
+    margin: 0 0 0 6px;
+  }
 }
 
 .state-message {

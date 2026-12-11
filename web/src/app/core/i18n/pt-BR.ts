@@ -156,6 +156,7 @@ export const ptBR: Translation = {
     loading: 'Carregando grupo',
     notFound: 'Este grupo não existe ou você não é membro dele.',
     options: 'Opções do grupo',
+    viewMembers: 'Ver membros',
     rename: 'Renomear',
     renameTitle: 'Renomear grupo',
     nameLabel: 'Nome do grupo',

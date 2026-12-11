@@ -20,10 +20,10 @@ def signingValue = { String key, String env -> keystoreProperties.getProperty(ke
 def releaseStoreFile = signingValue('storeFile', 'QUITES_KEYSTORE_FILE')
 
 android {
-    namespace = "dev.quites.app"
+    namespace = "com.ampridio.quites"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "dev.quites.app"
+        applicationId "com.ampridio.quites"
         minSdkVersion rootProject.ext.minSdkVersion
         // Each upload to Google Play needs a higher versionCode: npm run android:release -- <code> <name>
         versionCode((project.findProperty('versionCode') ?: '1') as int)

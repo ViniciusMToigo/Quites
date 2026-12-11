@@ -14,7 +14,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const release = process.env['QUITES_RELEASE'] === '1';
 
 const config: CapacitorConfig = {
-  appId: 'dev.quites.app',
+  appId: 'com.ampridio.quites',
   appName: 'Quites',
   webDir: 'dist/web/browser',
   server: release

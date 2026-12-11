@@ -155,6 +155,7 @@ export const es: Translation = {
     loading: 'Cargando grupo',
     notFound: 'Este grupo no existe o no eres miembro.',
     options: 'Opciones del grupo',
+    viewMembers: 'Ver miembros',
     rename: 'Renombrar',
     renameTitle: 'Renombrar grupo',
     nameLabel: 'Nombre del grupo',

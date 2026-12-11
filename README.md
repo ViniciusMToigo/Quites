@@ -135,15 +135,15 @@ To use the **local APIs** (`cap:android:local` or live reload), start the databa
    ```powershell
    # PowerShell
    $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-   & $adb shell pm grant dev.quites.app android.permission.ACCESS_LOCAL_NETWORK
-   & $adb shell am force-stop dev.quites.app
+   & $adb shell pm grant com.ampridio.quites android.permission.ACCESS_LOCAL_NETWORK
+   & $adb shell am force-stop com.ampridio.quites
    ```
 
    ```bash
    # Git Bash
    ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"
-   "$ADB" shell pm grant dev.quites.app android.permission.ACCESS_LOCAL_NETWORK
-   "$ADB" shell am force-stop dev.quites.app
+   "$ADB" shell pm grant com.ampridio.quites android.permission.ACCESS_LOCAL_NETWORK
+   "$ADB" shell am force-stop com.ampridio.quites
    ```
 
 The app runs a copy of the Angular build. After changing the Angular code, run the `cap:android` script again, or use live reload.
