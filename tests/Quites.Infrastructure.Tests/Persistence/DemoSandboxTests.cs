@@ -113,12 +113,12 @@ public class DemoSandboxTests(PostgresFixture fixture) : DatabaseTest(fixture)
 
         _storage.Files.Keys.Should().BeEquivalentTo(DemoAssets.Names.Select(DemoAssets.KeyOf));
         _storage.Saves.Should().Be(DemoAssets.Names.Length, "the second copy reuses the same files");
-        first.PhotoKey.Should().Be("demo/alice.jpg");
-        second.PhotoKey.Should().Be("demo/alice.jpg");
+        first.PhotoKey.Should().Be(DemoAssets.KeyOf("alice"));
+        second.PhotoKey.Should().Be(DemoAssets.KeyOf("alice"));
 
         await using var db = NewContext();
         var trip = await db.Groups.SingleAsync(g => g.OwnerUserId == first.Id && g.Name == DemoData.TripGroupName, Ct);
-        trip.PhotoKey.Should().Be("demo/trip.jpg");
+        trip.PhotoKey.Should().Be(DemoAssets.KeyOf("trip"));
         (await db.Expenses.CountAsync(e => e.GroupId == trip.Id && e.ReceiptKey != null, Ct)).Should().Be(3);
     }
 

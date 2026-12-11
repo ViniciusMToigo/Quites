@@ -309,7 +309,7 @@ export const en = {
       paidBy: 'Paid by',
       saveChanges: 'Save changes',
       category: 'Category',
-      categoryAuto: 'Picked from the description',
+      categoryAuto: 'Automatic, from the name',
       receipt: 'Receipt',
       attachReceipt: 'Attach receipt',
       changeReceipt: 'Change',

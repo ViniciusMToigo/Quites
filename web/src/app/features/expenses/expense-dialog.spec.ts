@@ -246,9 +246,7 @@ describe('ExpenseDialog', () => {
     type(element, 'input[formControlName=description]', 'Uber to the airport');
     await fixture.whenStable();
     expect(element.querySelector('.category')!.textContent).toContain('Transport');
-    expect(element.querySelector('.category')!.textContent).toContain(
-      'Picked from the description',
-    );
+    expect(element.querySelector('.category')!.textContent).toContain('Automatic, from the name');
 
     type(element, 'input[formControlName=amount]', '30');
     element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();

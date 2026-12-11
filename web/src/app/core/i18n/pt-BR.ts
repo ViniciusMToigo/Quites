@@ -306,7 +306,7 @@ export const ptBR: Translation = {
       paidBy: 'Pago por',
       saveChanges: 'Salvar alterações',
       category: 'Categoria',
-      categoryAuto: 'Escolhida pela descrição',
+      categoryAuto: 'Automática, pelo nome',
       receipt: 'Recibo',
       attachReceipt: 'Anexar recibo',
       changeReceipt: 'Trocar',

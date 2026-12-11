@@ -26,7 +26,13 @@ public sealed class DemoAssets(IFileStorage storage, ILogger<DemoAssets> logger)
     /// <summary>Files under "demo/" belong to every demo copy: deleting one copy must not remove them.</summary>
     public static bool IsShared(string key) => key.StartsWith(Prefix, StringComparison.Ordinal);
 
-    public static string KeyOf(string name) => $"{Prefix}{name}.jpg";
+    /// <summary>
+    /// Bump when the pictures change: files already in the storage are never replaced, so new versions
+    /// go under a new folder.
+    /// </summary>
+    private const string Version = "v2";
+
+    public static string KeyOf(string name) => $"{Prefix}{Version}/{name}.jpg";
 
     /// <summary>
     /// Whether the pictures are in the storage (uploading the missing ones the first time). False without

@@ -307,7 +307,7 @@ export const es: Translation = {
       paidBy: 'Pagado por',
       saveChanges: 'Guardar cambios',
       category: 'Categoría',
-      categoryAuto: 'Elegida por la descripción',
+      categoryAuto: 'Automática, por el nombre',
       receipt: 'Recibo',
       attachReceipt: 'Adjuntar recibo',
       changeReceipt: 'Cambiar',

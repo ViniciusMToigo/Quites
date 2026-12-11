@@ -1,3 +1,9 @@
+// A block (not the default inline element), so the sticky toolbar and banners stay at the top while
+// scrolling: a sticky element only sticks inside its parent's box.
+:host {
+  display: block;
+}
+
 .toolbar {
   position: sticky;
   top: 0;
@@ -57,7 +63,8 @@
 // Always visible in demo mode, so nobody mistakes the sample data for their own.
 .demo-banner {
   position: sticky;
-  top: 64px;
+  // A little below the toolbar, so the rounded card isn't cut by it while scrolling.
+  top: 72px;
   z-index: 9;
   display: flex;
   align-items: center;
@@ -68,14 +75,18 @@
   margin-inline: max(16px, calc((100% - 928px) / 2));
   padding: 8px 16px;
   border-radius: 16px;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 8%);
+  // The second shadow is the page's own color: it fills the gap above while scrolling, so the list
+  // doesn't show between the toolbar and the card.
+  box-shadow:
+    0 2px 8px rgb(0 0 0 / 8%),
+    0 -12px 0 4px var(--mat-sys-surface);
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
   font: var(--mat-sys-label-large);
   text-align: center;
 
   @media (max-width: 599px) {
-    top: 56px;
+    top: 64px;
   }
 }
 
@@ -86,7 +97,12 @@
 // Shown while the free server wakes up (see ServerWait).
 .server-wait {
   position: sticky;
-  top: 64px;
+  top: 72px;
+
+  @media (max-width: 599px) {
+    top: 64px;
+  }
+
   z-index: 9;
   margin: 8px 16px 0;
   border-radius: 16px;

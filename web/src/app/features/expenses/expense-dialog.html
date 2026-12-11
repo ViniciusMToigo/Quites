@@ -53,30 +53,33 @@
         </mat-form-field>
       </div>
 
-      <mat-form-field>
-        <mat-label>{{ 'expenses.dialog.paidBy' | transloco }}</mat-label>
-        <mat-select formControlName="paidByUserId">
-          @for (member of data.members; track member.id) {
-            <mat-option [value]="member.id">{{ member.name }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+      <!-- Who paid and what it was, side by side. -->
+      <div class="row">
+        <mat-form-field>
+          <mat-label>{{ 'expenses.dialog.paidBy' | transloco }}</mat-label>
+          <mat-select formControlName="paidByUserId">
+            @for (member of data.members; track member.id) {
+              <mat-option [value]="member.id">{{ member.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
 
-      <mat-form-field class="category">
-        <mat-label>{{ 'expenses.dialog.category' | transloco }}</mat-label>
-        <mat-icon matPrefix>{{ categoryIcon(category()) }}</mat-icon>
-        <mat-select [value]="category()" (selectionChange)="chosenCategory.set($event.value)">
-          @for (option of categories; track option.code) {
-            <mat-option [value]="option.code">
-              <mat-icon>{{ option.icon }}</mat-icon>
-              {{ 'categories.' + option.code | transloco }}
-            </mat-option>
+        <mat-form-field class="category">
+          <mat-label>{{ 'expenses.dialog.category' | transloco }}</mat-label>
+          <mat-icon matPrefix>{{ categoryIcon(category()) }}</mat-icon>
+          <mat-select [value]="category()" (selectionChange)="chosenCategory.set($event.value)">
+            @for (option of categories; track option.code) {
+              <mat-option [value]="option.code">
+                <mat-icon>{{ option.icon }}</mat-icon>
+                {{ 'categories.' + option.code | transloco }}
+              </mat-option>
+            }
+          </mat-select>
+          @if (chosenCategory() === null) {
+            <mat-hint>{{ 'expenses.dialog.categoryAuto' | transloco }}</mat-hint>
           }
-        </mat-select>
-        @if (chosenCategory() === null) {
-          <mat-hint>{{ 'expenses.dialog.categoryAuto' | transloco }}</mat-hint>
-        }
-      </mat-form-field>
+        </mat-form-field>
+      </div>
 
       <div class="receipt">
         <input
