@@ -24,6 +24,8 @@ import { PhotoCache } from '../core/files/photo-cache';
     :host {
       display: inline-grid;
       place-items: center;
+      /* Inline (e.g. inside a button's label): centred on the text line, not sitting on its baseline. */
+      vertical-align: middle;
       flex-shrink: 0;
       width: var(--avatar-size, 40px);
       height: var(--avatar-size, 40px);
